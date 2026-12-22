@@ -11,6 +11,14 @@ extension Line {
     }
 }
 
+extension Line {
+    /// A number with its unit and nothing else.
+    var typedMeasure: (value: Double, unit: String)? {
+        guard case .unit(let unit)? = atoms.last, atoms.count > 1, atoms.dropLast().allSatisfy(\.isDigit) else { return nil }
+        return (Parser.number(atoms.dropLast().map { if case .digit(let d) = $0 { d } else { "" } }.joined()), unit)
+    }
+}
+
 extension Evaluator {
     /// Whether the result would only repeat what was typed. 90 min that come out as 1,5 h are worth showing.
     public func repeatsInput(_ line: Line, in sheet: Sheet) -> Bool {

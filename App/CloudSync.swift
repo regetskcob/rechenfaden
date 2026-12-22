@@ -213,7 +213,7 @@ final class CloudSync {
                 memory.book.sent(sent)
                 // What happened to the sheet during the upload has not gone out with it.
                 if let now = model.sheets.first(where: { $0.id == id }) {
-                    if now.title != sent.title || now.lines != sent.lines || now.pinned != sent.pinned || now.isTemplate != sent.isTemplate { engine?.state.add(pendingRecordZoneChanges: [.saveRecord(record.recordID)]) }
+                    if now.title != sent.title || now.lines != sent.lines || now.pinned != sent.pinned || now.isTemplate != sent.isTemplate || !now.linksLike(sent) { engine?.state.add(pendingRecordZoneChanges: [.saveRecord(record.recordID)]) }
                 } else { engine?.state.add(pendingRecordZoneChanges: [.deleteRecord(record.recordID)]) }
             }
             for record in changes.deletedRecordIDs {

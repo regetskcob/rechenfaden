@@ -78,6 +78,9 @@ extension Sheet {
     /// Where values from other sheets come from. The values themselves follow on every device.
     private var links: [UUID: [UUID?]] { Dictionary(usedImports.map { ($0.id, [$0.sheet, $0.line]) }) { first, _ in first } }
 
+    /// Whether values come from the same places in other sheets.
+    public func linksLike(_ other: Sheet) -> Bool { links == other.links }
+
     /// Reads the same, even if it was created separately.
     func reads(like other: Sheet) -> Bool {
         title == other.title && isTemplate == other.isTemplate && lines.count == other.lines.count && zip(lines, other.lines).allSatisfy {

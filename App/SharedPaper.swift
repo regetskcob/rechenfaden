@@ -62,10 +62,10 @@ struct SharedPaper {
         let unitWidth = Self.unitWidth(["€"] + groups.flatMap { $0.results.map { evaluator.columns($0.id).unit } })
         let listed = Set(groups.flatMap { $0.results.map(\.id) })
         let total = sheet.total(evaluator).flatMap { $0.id == sheet.pinned || !listed.contains($0.id) ? $0 : nil }.map { line in
-            block(ResultRow(name: sheet.name(of: line.id), value: evaluator.columns(line.id), unitWidth: unitWidth, isTotal: true).padding(.top, 10))
+            block(ResultRow(name: sheet.name(of: line.id), value: evaluator.columns(line.id), error: evaluator.result(line.id).error, unitWidth: unitWidth, isTotal: true).padding(.top, 10))
         }
         return [heading("Übersicht")] + groups.map { entry in
-            block(OverviewRow(name: entry.heading.name, results: entry.results.map { (sheet.name(of: $0.id), evaluator.columns($0.id)) }, unitWidth: unitWidth))
+            block(OverviewRow(name: entry.heading.name, results: entry.results.map { (sheet.name(of: $0.id), evaluator.columns($0.id), evaluator.result($0.id).error) }, unitWidth: unitWidth))
         } + (total.map { [$0] } ?? [])
     }
 
@@ -124,7 +124,8 @@ struct SharedPaper {
             var needed = block.height
             if block.isHeading {
                 let whole = blocks[(index + 1)...].prefix { !$0.isHeading && $0.group == block.group }.map(\.height).reduce(needed, +)
-                needed = whole <= room ? whole : needed + (index + 1 < blocks.count ? blocks[index + 1].height : 0)
+                // Right below the title it stays, or the title would have a page to itself.
+                needed = whole <= room && index != 1 ? whole : needed + (index + 1 < blocks.count ? blocks[index + 1].height : 0)
             }
             if used + needed > room, !pages[pages.count - 1].isEmpty {
                 pages.append([]); used = 0
@@ -204,13 +205,13 @@ private struct ResultRow: View {
 
 /// A group on the front page. A single result stands next to its name, several are listed below.
 private struct OverviewRow: View {
-    let name: String, results: [(name: String, value: (number: String, unit: String))], unitWidth: Double
+    let name: String, results: [(name: String, value: (number: String, unit: String), error: String?)], unitWidth: Double
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if results.count == 1 { ResultRow(name: name, detail: results[0].name, value: results[0].value, unitWidth: unitWidth) } else {
+            if results.count == 1 { ResultRow(name: name, detail: results[0].name, value: results[0].value, error: results[0].error, unitWidth: unitWidth) } else {
                 Text(name).font(.system(size: 12, weight: .medium)).padding(.top, 5)
-                ForEach(results.indices, id: \.self) { ResultRow(name: results[$0].name, value: results[$0].value, unitWidth: unitWidth).padding(.leading, 14) }
+                ForEach(results.indices, id: \.self) { ResultRow(name: results[$0].name, value: results[$0].value, error: results[$0].error, unitWidth: unitWidth).padding(.leading, 14) }
             }
         }
     }

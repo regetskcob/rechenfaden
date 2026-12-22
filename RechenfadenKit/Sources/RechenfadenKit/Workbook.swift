@@ -53,10 +53,13 @@ public struct Import: Codable, Hashable, Identifiable, Sendable {
 
 extension Sheet {
     /// What the sheet comes to: the pinned line, otherwise the last amount of money, otherwise the last result.
+    /// A line that cannot be calculated counts as well. Skipping it would pass off another amount as the total.
     public func total(_ evaluator: Evaluator? = nil) -> Line? {
         let evaluator = evaluator ?? Evaluator(self)
-        if let pinnedLine, evaluator.result(pinnedLine.id).quantity != nil { return pinnedLine }
-        return lines.last { evaluator.result($0.id).quantity?.unitText == "€" } ?? lines.last { evaluator.result($0.id).quantity != nil }
+        if let pinnedLine { return pinnedLine }
+        let found = lines.lastIndex { evaluator.result($0.id).quantity?.unitText == "€" } ?? lines.lastIndex { evaluator.result($0.id).quantity != nil }
+        let failing = lines.lastIndex { evaluator.result($0.id).error != nil }
+        return [found, failing].compactMap(\.self).max().map { lines[$0] }
     }
 
     /// Imports the calculation really uses.

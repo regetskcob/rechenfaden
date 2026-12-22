@@ -272,9 +272,11 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
     /// The groups with what they come to, for the front page of a long calculation. Amounts of money are what counts, if there are any.
     /// They are listed, not added up: a group may hold a net and a gross amount.
     public func overview(_ evaluator: Evaluator) -> [(heading: Line, results: [Line])] {
-        let groups = lines.filter(\.isHeading).map { heading in (heading: heading, results: outcomes(of: heading.id).filter { evaluator.result($0.id).quantity != nil }) }
-        let money = groups.map { group in (heading: group.heading, results: group.results.filter { evaluator.result($0.id).quantity?.unitText == "€" }) }.filter { !$0.results.isEmpty }
-        return money.isEmpty ? groups.filter { !$0.results.isEmpty } : money
+        let groups = lines.filter(\.isHeading).map { heading in (heading: heading, results: outcomes(of: heading.id).filter { evaluator.result($0.id) != .empty }) }.filter { !$0.results.isEmpty }
+        func isMoney(_ line: Line) -> Bool { evaluator.result(line.id).quantity?.unitText == "€" }
+        guard groups.contains(where: { $0.results.contains(where: isMoney) }) else { return groups }
+        // A group that cannot be calculated must not go missing.
+        return groups.map { group in (heading: group.heading, results: group.results.filter { isMoney($0) || evaluator.result($0.id).error != nil }) }.filter { !$0.results.isEmpty }
     }
 
     /// Plain text for sharing. Without the steps, only names and results remain.

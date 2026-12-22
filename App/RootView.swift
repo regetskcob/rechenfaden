@@ -129,7 +129,7 @@ struct RootView: View {
         let last = sheet.total(evaluator)
         return VStack(alignment: .leading, spacing: 2) {
             Text(sheet.title)
-            Text(last.map { "\(sheet.name(of: $0.id)) \(evaluator.text($0.id))" } ?? "Leer")
+            Text(last.map { "\(sheet.name(of: $0.id)) \(evaluator.result($0.id).error ?? evaluator.text($0.id))" } ?? "Leer")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)

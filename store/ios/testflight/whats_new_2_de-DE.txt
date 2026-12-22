@@ -1,0 +1,20 @@
+Neu in 0.2:
+
+• Teilen als PDF, Bild oder Text, das ganze Blatt oder nur eine Gruppe. Lange Rechnungen bekommen vorne eine Übersicht.
+• Werte aus anderen Blättern: Die Summe eines Blattes rechnet in einem anderen mit und bleibt aktuell.
+• Blätter duplizieren oder als Vorlage sichern.
+• Ein Ergebnis in einer anderen Einheit zeigen, zum Beispiel in cm statt m.
+• Abrunden, runden, min und max auf der zweiten Ebene des Ziffernblocks.
+
+Probiert gern besonders das aus:
+
+• Teilt eine längere Rechnung als PDF. Passen die Seitenumbrüche, stehen die Beträge sauber untereinander?
+• Holt über „Wert aus anderem Blatt“ im Menü eine Summe in ein zweites Blatt und ändert dann das erste.
+• Sichert ein Blatt als Vorlage und beginnt daraus ein neues.
+
+Eure Blätter bleiben auf dem Gerät. Einen Abgleich über iCloud gibt es auch in dieser Version noch nicht.
+
+Wenn etwas hakt oder fehlt: Macht einen Screenshot und teilt ihn über TestFlight, dann landet er direkt bei mir.
+
+Danke fürs Ausprobieren
+Daniel

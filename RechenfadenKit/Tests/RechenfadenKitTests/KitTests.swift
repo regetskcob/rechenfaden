@@ -1166,6 +1166,7 @@ private extension SheetEditor {
         // Prose and the unit are no functions.
         ("3 Runden mal 400 m", "1.200 m"), ("90 min", "1,5 h"), ("90 min + 1 h", "2,5 h"),
         ("2 m³ / 40 l", "50"), ("10 l * 145 €/m³", "1,45 €"), ("1 m³ + 500 l", "1,5 m³"), ("500 l + 1 m³", "1.500 l"), ("4 * 40 l", "160 l"),
+        ("100 € + max(5 %; 3 %)", "105 €"), ("runden(12,6 %)", "13 %"), ("max(50 %; 0,2)", "0,5"), ("5 t mal 20 €/t", "100 €"),
         ("250 g * 4", "1 kg"), ("1 t + 5 kg", "1.005 kg"),
     ])
     func text(_ input: String, _ expected: String) {
@@ -1184,6 +1185,24 @@ private extension SheetEditor {
         let sheet = Sheet(title: "", lines: [Line()])
         let value = try #require(Evaluator(sheet).evaluate(TextReader.read(input, in: sheet).atoms, in: sheet).quantity?.value)
         #expect(abs(value - expected) < 1e-9)
+    }
+
+    @Test func roundsComputedLinesAsShown() {
+        let sheet = Sheet(title: "", text: "Fahrzeit: 3 × 90 min\nStunden: aufrunden(Fahrzeit)")
+        #expect(Evaluator(sheet).text(sheet.lines[1].id) == "5 h")
+    }
+
+    @Test func aFailingTotalIsNotReplaced() throws {
+        let broken = Sheet(title: "Quelle", text: "Schrauben: 45 €\nGesamt: Schrauben + 3 m")
+        var user = SheetEditor(Sheet(title: "Ziel"))
+        user.use(broken, line: nil)
+        let ready = try #require(Workbook.refreshed([broken, user.sheet]).last)
+        #expect(Evaluator(ready).result(ready.lines[0].id).error == "Quelle prüfen")
+    }
+
+    @Test func overviewKeepsFailingGroups() {
+        let sheet = Sheet(title: "", text: "# Dach\nDachkosten: 5 € + 3 m\n# Keller\nKellerkosten: 7 €\n# Maße\nBreite: 3 m")
+        #expect(sheet.overview(Evaluator(sheet)).map(\.heading.name) == ["Dach", "Keller"])
     }
 
     @Test func roundsSourcesInTheirUnit() throws {

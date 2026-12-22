@@ -46,9 +46,7 @@ public struct Evaluator: Sendable {
         results = pass.done
         var typed: [UUID: String] = [:]
         for line in sheet.lines {
-            guard case .unit(let unit)? = line.atoms.last, line.atoms.count > 1, line.atoms.dropLast().allSatisfy(\.isDigit) else { continue }
-            let digits = line.atoms.dropLast().map { if case .digit(let d) = $0 { d } else { "" } }.joined()
-            let value = Parser.number(digits)
+            guard let (value, unit) = line.typedMeasure else { continue }
             typed[line.id] = NumberText.string(value, money: NumberText.isMoney(value, unit: unit)) + " " + unit
         }
         self.typed = typed
@@ -94,7 +92,11 @@ public struct Evaluator: Sendable {
             for source in line.references { sources[source] = evaluate(source) }
             let sheet = sheet, known = sources
             var outcome = Parser.run(line.atoms) { sheet.imported($0)?.result ?? Pass.dependency($0, result: known[$0], sheet: sheet) }
-            if let unit = line.unit, case .value(var quantity) = outcome, quantity.value(in: unit) != nil { quantity.unit = unit; outcome = .value(quantity) }
+            // Others round this result in the unit it is shown in, not in one that only stands in its formula.
+            if case .value(var quantity) = outcome {
+                quantity.unit = line.unit.flatMap { quantity.value(in: $0) == nil ? nil : $0 } ?? line.typedMeasure?.unit
+                outcome = .value(quantity)
+            }
             active.remove(id)
             done[id] = outcome
             return outcome
@@ -216,10 +218,10 @@ struct Parser {
         }
         if case .atom(let atom) = current, atom.isFunction {
             position += 1
-            guard take(.open) else { return try Self.apply(atom, to: [factor().plain]) }
-            var values = [try sum().plain]
+            guard take(.open) else { return try Self.apply(atom, to: [factor()]) }
+            var values = [try sum()]
             // The next value may still be missing.
-            while take(.separator), current != nil, current != .atom(.close) { values.append(try sum().plain) }
+            while take(.separator), current != nil, current != .atom(.close) { values.append(try sum()) }
             _ = take(.close)
             return try Self.apply(atom, to: values)
         }
@@ -232,11 +234,14 @@ struct Parser {
     }
 
     private static func apply(_ function: Atom, to values: [Quantity]) throws -> Quantity {
+        // The larger one of 5 % and 3 % is still a percentage.
+        let staysPercent = function == .minimum || function == .maximum ? values.allSatisfy(\.isPercent) : values[0].isPercent
+        let values = staysPercent ? values : values.map(\.plain)
         if function == .minimum || function == .maximum {
             var best = values[0]
             for value in values.dropFirst() {
                 let value = try value.aligned(to: best), dimensions = best.dimensions.isEmpty ? value.dimensions : best.dimensions
-                best = Quantity(function == .minimum ? min(best.value, value.value) : max(best.value, value.value), dimensions, unit: best.unit ?? value.unit)
+                best = Quantity(function == .minimum ? min(best.value, value.value) : max(best.value, value.value), dimensions, isPercent: staysPercent, unit: best.unit ?? value.unit)
             }
             return best
         }
@@ -245,11 +250,11 @@ struct Parser {
         var scale = 1.0
         if values.count == 2 {
             guard values[1].dimensions.isEmpty else { throw CalculationError.mismatch("Nachkommastellen", values[1].unitText) }
-            scale = pow(10, min(max(values[1].value.rounded(), -9), 9))
+            scale = pow(10, min(max(values[1].plain.value.rounded(), -9), 9))
         }
         let rule: FloatingPointRoundingRule = function == .roundUp ? .up : function == .roundDown ? .down : .toNearestOrAwayFromZero
         // Nine decimals first, so 12,000000000001 does not become 13.
         let step = values[0].roundingStep, scaled = values[0].value / step * scale, clean = (scaled * 1e9).rounded() / 1e9
-        return Quantity(clean.rounded(rule) / scale * step, values[0].dimensions, unit: values[0].unit)
+        return Quantity(clean.rounded(rule) / scale * step, values[0].dimensions, isPercent: staysPercent, unit: values[0].unit)
     }
 }

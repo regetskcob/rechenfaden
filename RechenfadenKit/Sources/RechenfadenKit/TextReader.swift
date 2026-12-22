@@ -23,7 +23,7 @@ public enum TextReader {
     private static let units: [(String, String)] = [
         ("euro pro quadratmeter", "€/m²"), ("euro pro stunde", "€/h"), ("€/kwh", "€/kWh"), ("€/m²", "€/m²"), ("€/m2", "€/m²"),
         ("€/qm", "€/m²"), ("€/m³", "€/m³"), ("€/l", "€/l"), ("€/km", "€/km"), ("€/stk", "€/Stk"), ("€/stück", "€/Stk"), ("€/stunde", "€/h"), ("€/std", "€/h"), ("kubikmeter", "m³"), ("m³", "m³"), ("m3", "m³"),
-        ("kilometer", "km"), ("km", "km"), ("liter", "l"), ("l", "l"), ("€/kg", "€/kg"), ("€/h", "€/h"), ("€/m", "€/m"), ("quadratmeter", "m²"), ("minuten", "min"), ("stunden", "h"),
+        ("kilometer", "km"), ("km", "km"), ("liter", "l"), ("l", "l"), ("€/kg", "€/kg"), ("€/g", "€/g"), ("€/t", "€/t"), ("€/tonne", "€/t"), ("€/h", "€/h"), ("€/m", "€/m"), ("quadratmeter", "m²"), ("minuten", "min"), ("stunden", "h"),
         ("stunde", "h"), ("meter", "m"), ("stück", "Stk"), ("euro", "€"), ("kwh", "kWh"), ("stk", "Stk"), ("std", "h"),
         ("min", "min"), ("m²", "m²"), ("m2", "m²"), ("qm", "m²"), ("kilogramm", "kg"), ("gramm", "g"), ("tonnen", "t"), ("kg", "kg"), ("cm", "cm"), ("mm", "mm"), ("millimeter", "mm"), ("zentimeter", "cm"), ("€", "€"), ("m", "m"), ("h", "h"), ("g", "g"), ("t", "t"),
     ]

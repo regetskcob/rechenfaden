@@ -18,7 +18,7 @@ struct SourcePicker: View {
                     if Workbook.does(source.id, dependOn: model.sheet.id, in: model.sheets) {
                         Text("Rechnet selbst mit „\(model.sheet.title)“. Das ergäbe einen Kreis.").font(.footnote).foregroundStyle(.secondary)
                     } else if let total = source.total(evaluator) {
-                        row("Summe", detail: source.name(of: total.id), value: evaluator.text(total.id)) { take(source, nil) }
+                        row("Summe", detail: source.name(of: total.id), value: evaluator.result(total.id).error ?? evaluator.text(total.id)) { take(source, nil) }
                         DisclosureGroup("Einzelner Wert") {
                             ForEach(source.lines.filter { evaluator.result($0.id).quantity != nil }) { line in
                                 row(source.name(of: line.id), value: evaluator.text(line.id)) { take(source, line.id) }
