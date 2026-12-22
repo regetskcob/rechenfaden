@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
 # Tests the calculation core and builds the app for iOS and the Mac, all at the same time.
 cd "$(dirname "$0")/.." || exit 1
 build=$(mktemp -d "${TMPDIR:-/tmp}/rechenfaden-check.XXXXXX")

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import SwiftUI
 import RechenfadenKit
 
@@ -27,6 +30,7 @@ struct RechenfadenApp: App {
             CommandMenu("Rechnung") {
                 Button("Neue Zahl") { model.edit { $0.appendLine() } }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("Neue Gruppe") { model.addGroup() }.keyboardShortcut("g", modifiers: [.command, .shift])
+                PinButton().environment(model)
                 Button("Als Text eingeben") { model.openText() }.keyboardShortcut("t")
                 Button("Zeile duplizieren") { model.edit { $0.duplicate($0.selection) } }.keyboardShortcut("d")
                 Button("Zeile löschen") { model.edit { $0.delete($0.selection) } }.keyboardShortcut(.delete)

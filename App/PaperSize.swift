@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import SwiftUI
 
 /// Sizes of the sheet. With a pointer the column can be as fine as other Mac lists; fingers need more room.

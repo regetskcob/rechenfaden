@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// The languages measuring devices speak over Bluetooth. None is published by its maker:

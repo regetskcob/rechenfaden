@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// Where a drawn piece of a formula sits and which cursor positions belong to it.
@@ -10,6 +13,13 @@ public struct CursorTarget: Equatable, Sendable {
 
     public init(frame: CGRect, before: Int, after: Int, inside: ClosedRange<Int>? = nil) {
         self.frame = frame; self.before = before; self.after = after; self.inside = inside
+    }
+
+    /// The gap between the digits of a number that is nearest to `x`.
+    public static func digit(at x: Double, in frame: CGRect, of range: Range<Int>) -> Int {
+        guard frame.width > 0 else { return range.upperBound }
+        let part = min(max((x - frame.minX) / frame.width, 0), 1)
+        return range.lowerBound + Int((part * Double(range.count)).rounded())
     }
 
     /// The cursor position for a tap, like in a text field: the nearest gap, inside the bracket that was hit.

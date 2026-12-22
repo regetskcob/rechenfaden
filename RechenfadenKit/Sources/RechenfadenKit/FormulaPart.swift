@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// An expression as nested parts for drawing: a bracket holds its content, so it can become a block of several rows.

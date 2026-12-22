@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 // Draws the app icon: two cards joined by a thread. Run: swift tool/icon.swift
 import AppKit
 

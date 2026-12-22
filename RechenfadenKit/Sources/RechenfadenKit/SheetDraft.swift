@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// A calculation written as named steps in plain text, turned into a sheet and checked.

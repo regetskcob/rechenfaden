@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// Reads a line written as text: "Rabatt: 5 % von Dielen".

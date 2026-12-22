@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import SwiftUI
 import RechenfadenKit
 
@@ -25,10 +28,15 @@ struct PaperView: View {
                     withAnimation { proxy.scrollTo(line, anchor: .center) }
                 }
                 .onChange(of: model.sheet.id) { reveal(proxy) }
+                // Pinning the total takes room from the list.
+                .onChange(of: model.sheet.pinned) { reveal(proxy) }
                 .onChange(of: naming) {
                     model.isNaming = naming != nil
-                    if let naming, naming != model.editor.selection { model.select(naming) }
+                    if let naming, naming != model.editor.selection { model.edit { $0.select(naming) } }
                 }
+                // A click into a calculation, or a jump to another line, ends the typing of a name.
+                .onChange(of: model.keyRequests) { naming = nil }
+                .onChange(of: model.editor.selection) { if naming != model.editor.selection, model.headingToName == nil { naming = nil } }
                 .onDisappear { model.isNaming = false }
                 .task(id: model.headingToName) {
                     guard let id = model.headingToName else { return }
@@ -47,7 +55,7 @@ struct PaperView: View {
     }
 
     private var list: some View {
-        let lines = model.sheet.visibleLines
+        let lines = model.sheet.scrollingLines
         return List {
             ForEach(lines) { line in
                 LineRow(line: line, naming: $naming)
@@ -60,7 +68,8 @@ struct PaperView: View {
                     .contextMenu { LineMenu(line: line) }
             }
             .onMove { from, to in
-                let target = lines.indices.contains(to) ? lines[to].id : nil
+                // The end of the list is still above the total.
+                let target = lines.indices.contains(to) ? lines[to].id : model.sheet.pinned.flatMap { $0 == model.sheet.lines.last?.id ? $0 : nil }
                 model.edit { editor in for id in from.map({ lines[$0].id }) { editor.move(id, before: target) } }
             }
         }
@@ -70,15 +79,21 @@ struct PaperView: View {
 
     @ViewBuilder private func sized(_ list: some View) -> some View {
         if floating {
-            list.listStyle(.plain)
-                .contentMargins(.vertical, 6, for: .scrollContent)
-                .scrollEdgeEffectHidden()
-                .scrollBounceBehavior(.basedOnSize)
-                .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom } action: { content = $1 }
+            VStack(spacing: 0) {
+                list.listStyle(.plain)
+                    .contentMargins(.vertical, 6, for: .scrollContent)
+                    .scrollEdgeEffectHidden()
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom } action: { content = $1 }
+                    .frame(maxHeight: max(80, content))
+                if let total = model.sheet.pinnedLine {
+                    Divider()
+                    pinnedRow(total)
+                }
+            }
                 .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.6))
                 .clipShape(.rect(cornerRadius: corner))
                 .glassEffect(.regular, in: .rect(cornerRadius: corner))
-                .frame(maxHeight: max(80, content))
         } else {
             list.listStyle(.insetGrouped)
                 .contentMargins(.top, 8, for: .scrollContent)
@@ -87,7 +102,24 @@ struct PaperView: View {
                 .contentMargins(.horizontal, 0, for: .scrollContent)
                 .padding(.horizontal, 10)
                 #endif
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if let total = model.sheet.pinnedLine {
+                        pinnedRow(total)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: corner))
+                            .clipShape(.rect(cornerRadius: corner))
+                            .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+                            .padding(.horizontal, 16).padding(.bottom, 8)
+                    }
+                }
         }
+    }
+
+    private func pinnedRow(_ line: Line) -> some View {
+        LineRow(line: line, naming: $naming)
+            .padding(.horizontal, PaperSize.side).padding(.vertical, PaperSize.above + 2)
+            .background { if line.id == model.editor.selection { Color.accentColor.opacity(0.10) } else if let tint = model.tints[line.id] { tint.opacity(0.13) } }
+            .contentShape(.rect)
+            .contextMenu { LineMenu(line: line) }
     }
 
     private func rowBackground(_ line: Line, first: Bool, last: Bool) -> some View {
@@ -137,6 +169,7 @@ struct LineMenu: View {
                 }
             }
         }
+        if line.id == model.sheet.pinned || model.sheet.pinnedLine == nil && line.id == model.sheet.lastLine?.id { PinButton() }
         SplitButton(heading: line.id)
         Button("Duplizieren", systemImage: "plus.square.on.square") { model.edit { $0.duplicate(line.id) } }
         Button("Löschen", systemImage: "trash", role: .destructive) { model.edit { $0.delete(line.id) } }
@@ -183,6 +216,19 @@ struct LineRow: View {
             .submitLabel(.done)
             .onSubmit { naming.wrappedValue = nil; if line.isHeading { model.edit { $0.enterGroup() } } }
             .accessibilityLabel("Name der Zeile")
+    }
+}
+
+/// Keeps the total in view while the lines above it scroll.
+struct PinButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let isPinned = model.sheet.pinnedLine != nil
+        Button(isPinned ? "Letzte Zeile lösen" : "Letzte Zeile fixieren", systemImage: isPinned ? "pin.slash" : "pin") {
+            withAnimation(.snappy) { model.edit { $0.togglePin() } }
+        }
+        .disabled(!isPinned && model.sheet.lastLine == nil)
     }
 }
 

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
+import GameController
 import SwiftUI
 import RechenfadenKit
 
@@ -111,7 +115,9 @@ struct ExpressionView: View {
         }
         .background(target(range.lowerBound, range.upperBound))
         .contentShape(.rect.inset(by: -8))
-        .onTapGesture { model.openKnob(line: line.id, at: range.lowerBound, opensGroup: !compact) }
+        .onTapGesture(coordinateSpace: .named(Self.space)) { point in
+            model.openKnob(line: line.id, at: range.lowerBound, cursor: digit(at: point, in: range), opensGroup: !compact)
+        }
         .gesture(Pan(horizontalOnly: true, pencil: !compact) { phase in
             switch phase {
             case .began: model.openKnob(line: line.id, at: range.lowerBound, opensGroup: !compact); scrubStart = model.knobValue
@@ -131,6 +137,17 @@ struct ExpressionView: View {
     }
 
     @State private var scrubStart = 0.0
+
+    /// With a keyboard at hand, the gap between two digits that was clicked. A finger alone always gets the end.
+    private func digit(at point: CGPoint, in range: Range<Int>) -> Int? {
+        #if targetEnvironment(macCatalyst)
+        let hasKeyboard = true
+        #else
+        let hasKeyboard = GCKeyboard.coalesced != nil
+        #endif
+        guard !compact, hasKeyboard, let frame = targets.first(where: { $0.before == range.lowerBound && $0.after == range.upperBound && $0.inside == nil })?.frame else { return nil }
+        return CursorTarget.digit(at: point.x, in: frame, of: range)
+    }
 
     private func text(_ range: Range<Int>) -> String { model.sheet.expressionText(Array(line.atoms[range])) }
 

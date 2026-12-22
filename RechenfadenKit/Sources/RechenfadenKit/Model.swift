@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 public enum Operation: String, Codable, Sendable, CaseIterable {
@@ -82,9 +85,11 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
     public var title: String
     public var lines: [Line]
     public var modified: Date
+    /// The line that stays in view below all others, usually the total. May name a line that is gone.
+    public var pinned: UUID?
 
-    public init(id: UUID = UUID(), title: String, lines: [Line] = [Line()], modified: Date = .now) {
-        self.id = id; self.title = title; self.lines = lines; self.modified = modified
+    public init(id: UUID = UUID(), title: String, lines: [Line] = [Line()], modified: Date = .now, pinned: UUID? = nil) {
+        self.id = id; self.title = title; self.lines = lines; self.modified = modified; self.pinned = pinned
     }
 
     /// See `Line.init(from:)`.
@@ -94,6 +99,7 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
         title = try c.decode(String.self, forKey: .title)
         lines = try c.decode([Line].self, forKey: .lines)
         modified = try c.decodeIfPresent(Date.self, forKey: .modified) ?? .now
+        pinned = try c.decodeIfPresent(UUID.self, forKey: .pinned)
     }
 
     public func line(_ id: UUID) -> Line? { lines.first { $0.id == id } }
@@ -145,6 +151,16 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
         let hidden = hidden
         return lines.filter { !hidden.contains($0.id) }
     }
+
+    // MARK: Pinned total
+
+    public var pinnedLine: Line? { pinned.flatMap(line) }
+
+    /// The last line with a calculation. Blank lines below it do not count.
+    public var lastLine: Line? { lines.last { !$0.atoms.isEmpty } }
+
+    /// What scrolls above the pinned line.
+    public var scrollingLines: [Line] { visibleLines.filter { $0.id != pinned } }
 
     /// The nearest lines out of `shown` that `id` depends on, looking through the ones in between.
     public func sources(of id: UUID, among shown: Set<UUID>) -> [UUID] {

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import FoundationModels
 
 /// Asks the language model on the device for a chain of calculations. It only writes the steps; the numbers come from `Evaluator`.

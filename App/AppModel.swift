@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 import Observation
 import SwiftUI
@@ -178,7 +181,10 @@ final class AppModel {
         }
     }
 
-    func select(_ id: UUID, cursor: Int? = nil, opensGroup: Bool = true) { edit { $0.select(id, cursor: cursor, opensGroup: opensGroup) } }
+    /// Counts up whenever the hardware keyboard should write into the calculation again.
+    private(set) var keyRequests = 0
+
+    func select(_ id: UUID, cursor: Int? = nil, opensGroup: Bool = true) { keyRequests += 1; edit { $0.select(id, cursor: cursor, opensGroup: opensGroup) } }
 
     /// A thread pulled onto an equal number can mean several things, so the user decides.
     struct Joining { let source, target: UUID }
@@ -196,6 +202,7 @@ final class AppModel {
     }
 
     func press(_ atoms: Atom...) {
+        keyRequests += 1
         edit { editor in atoms.forEach { editor.insert($0) } }
         secondLayer = false
     }
@@ -222,9 +229,10 @@ final class AppModel {
 
     // MARK: Knob
 
-    func openKnob(line: UUID, at start: Int, opensGroup: Bool = true) {
+    func openKnob(line: UUID, at start: Int, cursor: Int? = nil, opensGroup: Bool = true) {
+        keyRequests += 1
         let range = SheetEditor.number(in: sheet.line(line)?.atoms ?? [], at: start)
-        edit(keepsKnob: true) { $0.select(line, cursor: range.upperBound, opensGroup: opensGroup) }
+        edit(keepsKnob: true) { $0.select(line, cursor: cursor ?? range.upperBound, opensGroup: opensGroup) }
         knob = editor.knob(line: line, at: start)
         curve = knob.map { editor.curve(for: $0) } ?? []
     }

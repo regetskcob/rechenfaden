@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// Decides what happens when sheets from other devices arrive. Knows nothing about iCloud itself.
@@ -31,7 +34,8 @@ public struct SyncBook: Codable, Sendable {
             return [.put(remote, replacing: twin?.id)]
         }
         if local.sameContent(as: remote) {
-            guard local.lines != remote.lines, local.modified > remote.modified else { return local.lines == remote.lines ? [] : [.put(remote, replacing: local.id)] }
+            let looksTheSame = local.lines == remote.lines && local.pinned == remote.pinned
+            guard !looksTheSame, local.modified > remote.modified else { return looksTheSame ? [] : [.put(remote, replacing: local.id)] }
             return [.send(local.id)]
         }
         if let base {

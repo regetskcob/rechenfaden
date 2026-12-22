@@ -8,6 +8,7 @@ Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe
   Die Protokolle stammen aus offenen Projekten, nicht von den Herstellern. Im Simulator gibt es statt Bluetooth Übungsgeräte.
 - Prüfen: `tool/check.sh` (Tests, Bau für iOS und Mac).
 - Öffentliches Repo unter MIT: nichts Privates und keine Schlüssel. Das Entwicklerteam steht nur in `Config/Local.xcconfig` (nicht im Git).
+- Neue Dateien bekommen oben den zweizeiligen Lizenz-Header wie die vorhandenen (SPDX MIT, @regetskcob). JSON und Bilder nicht.
 - Aufbau und Entscheidungen stehen im GitHub-Wiki. Bei neuen Entscheidungen dort nachtragen.
 - Texte der Oberfläche deutsch, Code und Kommentare englisch, Commits deutsch.
 

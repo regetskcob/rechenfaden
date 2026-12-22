@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import SwiftUI
 import RechenfadenKit
 
@@ -5,6 +8,8 @@ import RechenfadenKit
 struct KeyCatcher: UIViewRepresentable {
     let model: AppModel
     let active: Bool
+    /// Every new number asks for the keys once more, whoever holds them.
+    let requests: Int
 
     func makeUIView(context: Context) -> CatcherView { CatcherView(model: model) }
 
@@ -24,6 +29,20 @@ struct KeyCatcher: UIViewRepresentable {
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
         override var canBecomeFirstResponder: Bool { true }
+        /// Lists and buttons take the keys away after a click. Only a text field may keep them.
+        override func resignFirstResponder() -> Bool {
+            defer { reclaimSoon() }
+            return super.resignFirstResponder()
+        }
+
+        private func reclaimSoon() {
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(120))
+                guard let self, let window, !window.isTyping else { return }
+                claim()
+            }
+        }
+
         override func didMoveToWindow() { super.didMoveToWindow(); Task { claim() } }
         func claim() { if active, window != nil, !isFirstResponder { becomeFirstResponder() } }
 
@@ -39,18 +58,30 @@ struct KeyCatcher: UIViewRepresentable {
 
         // Arrow keys would otherwise move the system focus instead of the cursor.
         override var keyCommands: [UIKeyCommand]? {
-            [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow].map {
-                let command = UIKeyCommand(input: $0, modifierFlags: [], action: #selector(arrow(_:)))
+            let plain = [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow, UIKeyCommand.inputHome, UIKeyCommand.inputEnd]
+            let toEdge = [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow]
+            return (plain.map { ($0, UIKeyModifierFlags()) } + toEdge.map { ($0, .command) }).map { input, flags in
+                let command = UIKeyCommand(input: input, modifierFlags: flags, action: #selector(arrow(_:)))
                 command.wantsPriorityOverSystemBehavior = true
                 return command
             }
         }
 
-        @objc private func arrow(_ command: UIKeyCommand) {
+        @objc private func arrow(_ command: UIKeyCommand) { if let input = command.input { move(input, toEdge: command.modifierFlags.contains(.command)) } }
+
+        private var lastMove = 0.0
+
+        private func move(_ input: String, toEdge: Bool) {
+            // The same key can arrive as a command and as a press.
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - lastMove > 0.01 else { return }
+            lastMove = now
             endBurst()
-            switch command.input {
-            case UIKeyCommand.inputLeftArrow: model.edit { $0.stepCursor(-1) }
-            case UIKeyCommand.inputRightArrow: model.edit { $0.stepCursor(1) }
+            switch input {
+            case UIKeyCommand.inputHome: model.edit { $0.moveCursor(to: 0) }
+            case UIKeyCommand.inputEnd: model.edit { $0.moveCursor(to: .max) }
+            case UIKeyCommand.inputLeftArrow: model.edit { if toEdge { $0.moveCursor(to: 0) } else { $0.stepCursor(-1) } }
+            case UIKeyCommand.inputRightArrow: model.edit { if toEdge { $0.moveCursor(to: .max) } else { $0.stepCursor(1) } }
             case UIKeyCommand.inputUpArrow: model.edit { $0.selectNeighbour(-1) }
             default: model.edit { $0.selectNeighbour(1) }
             }
@@ -94,11 +125,22 @@ struct KeyCatcher: UIViewRepresentable {
             }
         }
 
+        private static let moves: [UIKeyboardHIDUsage: String] = [
+            .keyboardLeftArrow: UIKeyCommand.inputLeftArrow, .keyboardRightArrow: UIKeyCommand.inputRightArrow,
+            .keyboardUpArrow: UIKeyCommand.inputUpArrow, .keyboardDownArrow: UIKeyCommand.inputDownArrow,
+            .keyboardHome: UIKeyCommand.inputHome, .keyboardEnd: UIKeyCommand.inputEnd,
+        ]
+
         private func handle(_ key: UIKey) -> Bool {
+            if let input = Self.moves[key.keyCode], key.modifierFlags.isDisjoint(with: [.control, .alternate, .shift]) {
+                move(input, toEdge: key.modifierFlags.contains(.command))
+                return true
+            }
             if key.modifierFlags.contains(.command) || key.modifierFlags.contains(.control) { return false }
             switch key.keyCode {
             case .keyboardReturnOrEnter, .keypadEnter: model.edit { $0.newLine() }; return true
             case .keyboardDeleteOrBackspace: model.edit { $0.backspace() }; return true
+            case .keyboardDeleteForward: model.edit { $0.deleteForward() }; return true
             case .keyboardEscape: model.closeKnob(); return true
             default: break
             }
@@ -133,4 +175,9 @@ struct KeyCatcher: UIViewRepresentable {
             return cursor > 0 && model.editor.line.atoms[cursor - 1].isDigit
         }
     }
+}
+
+private extension UIView {
+    /// Whether a text field somewhere in here has the keys.
+    var isTyping: Bool { isFirstResponder && self is any UITextInput || subviews.contains(where: \.isTyping) }
 }

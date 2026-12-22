@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 import Testing
 @testable import RechenfadenKit
@@ -385,6 +388,22 @@ private extension SheetEditor {
         #expect(position(150, 55) == 9)
         #expect(position(230, 55) == 10)
         #expect(CursorTarget.position(at: .zero, in: []) == nil)
+    }
+
+    @Test func clickFindsTheGapBetweenDigits() {
+        let frame = CGRect(x: 10, y: 0, width: 40, height: 20)
+        #expect([0, 11, 21, 34, 49, 90].map { CursorTarget.digit(at: $0, in: frame, of: 3..<7) } == [3, 3, 4, 5, 7, 7])
+        #expect(CursorTarget.digit(at: 5, in: .zero, of: 3..<7) == 7)
+    }
+
+    @Test func deletesBehindTheCursor() {
+        var e = SheetEditor(Sheet(title: "", lines: [Line(atoms: Atom.digits("123"))]))
+        e.moveCursor(to: 1)
+        e.deleteForward()
+        #expect(e.line.atoms == Atom.digits("13") && e.cursor == 1)
+        e.moveCursor(to: .max)
+        e.deleteForward()
+        #expect(e.line.atoms == Atom.digits("13"))
     }
 
     @Test func stepsSkipTheGapBehindRoundUp() {
@@ -926,6 +945,15 @@ private extension SheetEditor {
         return (a, b)
     }
 
+    @Test func pinnedTotalReachesTheOtherDevice() {
+        var (a, b) = pair()
+        let total = a.sheets[0].lines[1].id, id = a.sheets[0].id
+        a.sheets[0].pinned = total; a.sheets[0].modified = .distantFuture; a.pending.insert(id)
+        a.sync(); b.sync()
+        #expect(b.sheets.first { $0.id == id }?.pinned == total)
+        #expect(b.sheets.count == 2)
+    }
+
     @Test func examplesOfTwoDevicesBecomeOne() {
         let (a, b) = pair()
         #expect(a.titles == ["Stromkosten", "Terrasse"])
@@ -1044,5 +1072,42 @@ private extension SheetEditor {
     @Test func onlyTheIntroductionItselfCounts() {
         #expect(Tour.matches(Tour.sheet()))
         #expect(!Tour.matches(Sheet(title: Tour.sheet().title, text: "Fläche: 20 m²")))
+    }
+}
+
+@Suite struct PinnedTotal {
+    @Test func lastCalculatedLineStaysInViewAndTheRestScrolls() throws {
+        var editor = SheetEditor(Sheet(title: "Test", text: "A: 2 €\nB: 3 €\nSumme: A + B"))
+        editor.appendLine()
+        editor.togglePin()
+        let total = try #require(editor.sheet.pinnedLine)
+        #expect(total.name == "Summe")
+        #expect(!editor.sheet.scrollingLines.contains { $0.id == total.id })
+        // New lines go above it on the paper.
+        editor.appendLine()
+        #expect(editor.sheet.pinnedLine?.id == total.id)
+        #expect(editor.sheet.scrollingLines.count == editor.sheet.lines.count - 1)
+        editor.togglePin()
+        #expect(editor.sheet.pinned == nil && editor.sheet.scrollingLines == editor.sheet.visibleLines)
+    }
+
+    @Test func deletingTheTotalLetsGoOfIt() throws {
+        var editor = SheetEditor(Sheet(title: "Test", text: "A: 2 €\nB: 3 €"))
+        editor.togglePin()
+        editor.delete(try #require(editor.sheet.pinned))
+        #expect(editor.sheet.pinned == nil)
+    }
+
+    @Test func emptySheetHasNothingToPin() {
+        var editor = SheetEditor(Sheet(title: "Leer"))
+        editor.togglePin()
+        #expect(editor.sheet.pinned == nil)
+    }
+
+    @Test func isSavedWithTheSheet() throws {
+        var sheet = Sheet.examples()[0]
+        sheet.pinned = sheet.lastLine?.id
+        #expect(sheet.pinned != nil)
+        #expect(try JSONDecoder().decode(Sheet.self, from: JSONEncoder().encode(sheet)) == sheet)
     }
 }

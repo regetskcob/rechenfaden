@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import SwiftUI
 import RechenfadenKit
 
@@ -134,7 +137,7 @@ struct SheetScreen: View {
             }
         }
         .background { Wash().ignoresSafeArea() }
-        .background { KeyCatcher(model: model, active: model.catchesKeys) }
+        .background { KeyCatcher(model: model, active: model.catchesKeys, requests: model.keyRequests) }
         .background { EdgeOnlyBackSwipe() }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(model.sheet.title)
@@ -207,6 +210,7 @@ private extension SheetScreen {
     @ViewBuilder var actions: some View {
         Button("Umbenennen", systemImage: "pencil") { model.isRetitling = true }
         Button("Neue Gruppe", systemImage: "rectangle.badge.plus") { model.addGroup() }
+        PinButton()
         if let group = model.splittableGroup { SplitButton(heading: group) }
         Button("Rechnung beschreiben", systemImage: "sparkles") { model.isSuggesting = true }
         Button("Lasermessgerät", systemImage: "ruler") { model.isLaserOpen = true }

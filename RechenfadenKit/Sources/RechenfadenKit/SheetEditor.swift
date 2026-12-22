@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Daniel Bocksteger (@regetskcob), https://github.com/regetskcob
+
 import Foundation
 
 /// What the slider needs to know about the number it moves.
@@ -111,6 +114,13 @@ public struct SheetEditor: Hashable, Sendable {
         cursor -= 1
     }
 
+    /// Removes what stands behind the cursor.
+    public mutating func deleteForward() {
+        let before = cursor
+        stepCursor(1)
+        if cursor > before { backspace() }
+    }
+
     /// Empties the line. Lines that used its result keep the value.
     public mutating func clear() {
         if line.atoms.isEmpty { delete(selection); return }
@@ -127,6 +137,7 @@ public struct SheetEditor: Hashable, Sendable {
         let visible = sheet.visibleLines
         let above = visible.firstIndex { $0.id == id }.flatMap { $0 > 0 ? visible[$0 - 1].id : nil }
         let removed = sheet.lines.remove(at: position)
+        if sheet.pinned == id { sheet.pinned = nil }
         if removed.endsGroup, sheet.lines.indices.contains(position) { sheet.lines[position].endsGroup = true }
         if sheet.lines.isEmpty { sheet.lines = [Line()] }
         if id == selection || sheet.line(selection) == nil { select(above ?? sheet.lines[0].id) } else { moveCursor(to: cursor) }
@@ -197,6 +208,11 @@ public struct SheetEditor: Hashable, Sendable {
         sheet.lines.insert(contentsOf: block, at: target.flatMap { sheet.index(of: $0) } ?? sheet.lines.count)
         reveal(id)
     }
+
+    // MARK: Pinned total
+
+    /// Keeps the last calculated line in view, or lets go of the one that is pinned.
+    public mutating func togglePin() { sheet.pinned = sheet.pinnedLine == nil ? sheet.lastLine?.id : nil }
 
     // MARK: Groups
 
