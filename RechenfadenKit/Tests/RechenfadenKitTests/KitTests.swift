@@ -1111,3 +1111,39 @@ private extension SheetEditor {
         #expect(try JSONDecoder().decode(Sheet.self, from: JSONEncoder().encode(sheet)) == sheet)
     }
 }
+
+@Suite struct WrittenByHand {
+    @Test(arguments: [
+        ("3x4 m", "12 m"), ("2,5m x3m", "7,5 m²"), ("2X3", "6"), ("8 mm + 1 cm", "0,018 m"), ("3 Stück mal 12 €/Stück", "36 €"),
+        ("2 Stunden mal 45 €/Stunde", "90 €"), ("5 + 5 = 10", "10"), ("=5+5", "10"), ("Fläche: 3x4 m = 12 m", "12 m"),
+    ])
+    func understands(_ text: String, _ expected: String) {
+        let sheet = Sheet(title: "")
+        #expect(Evaluator(sheet).evaluate(TextReader.read(text, in: sheet).atoms, in: sheet).text == expected)
+    }
+
+    /// Shared text states the results, which must not be counted again.
+    @Test func sharedTextComesBackTheSame() {
+        for sheet in Sheet.gallery() {
+            var editor = SheetEditor(Sheet(title: ""))
+            for row in sheet.plainText().split(whereSeparator: \.isNewline) { editor.add(TextReader.read(String(row), in: editor.sheet)) }
+            let before = Evaluator(sheet), after = Evaluator(editor.sheet)
+            for line in sheet.lines where !line.atoms.isEmpty {
+                let copy = editor.sheet.lines.last { $0.name == line.name }
+                #expect(copy.map { after.text($0.id) } == before.text(line.id), "\(sheet.title): \(line.name)")
+            }
+        }
+    }
+
+    @Test func resultBehindACalculationWithoutName() {
+        let sheet = Sheet(title: "", text: "Länge: 5 m\nBreite: 4 m")
+        let shared = TextReader.read("Länge × Breite = 20 m²", in: sheet), named = TextReader.read("Fläche = Länge × Breite", in: sheet)
+        #expect(shared.name.isEmpty && named.name == "Fläche")
+        #expect(shared.atoms == named.atoms && shared.atoms.count == 3)
+    }
+
+    @Test func endlessNumberHasNoKnob() {
+        let line = Line(atoms: Atom.digits(String(repeating: "9", count: 400)))
+        #expect(SheetEditor(Sheet(title: "", lines: [line])).knob(line: line.id, at: 0) == nil)
+    }
+}

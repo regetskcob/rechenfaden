@@ -410,7 +410,7 @@ public struct SheetEditor: Hashable, Sendable {
     }
 
     public func knob(line id: UUID, at start: Int) -> Knob? {
-        guard let value = value(line: id, at: start), let atoms = sheet.line(id)?.atoms else { return nil }
+        guard let value = value(line: id, at: start), (value * 2).isFinite, let atoms = sheet.line(id)?.atoms else { return nil }
         let step: Double = value > 0 && value < 1 ? 0.01 : value < 20 ? 0.1 : value < 200 ? 1 : pow(10, floor(log10(value)) - 1)
         let target = sheet.target(of: id)
         return Knob(

@@ -72,11 +72,14 @@ final class LaserMeter: NSObject {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var entries = 0
     @ObservationIgnored private var isPractice = false
+    /// Whether to look for devices as soon as Bluetooth is ready.
+    @ObservationIgnored private var isWanted = false
 
     /// Bluetooth starts only here, because it makes the system ask for permission.
     func search() {
         problem = nil
         devices = []
+        isWanted = true
         if let central { begin(central) } else {
             state = .searching
             central = CBCentralManager(delegate: self, queue: .main)
@@ -92,6 +95,7 @@ final class LaserMeter: NSObject {
     }
 
     func stopSearch() {
+        isWanted = UserDefaults.standard.string(forKey: Self.remembered) != nil
         guard state == .searching else { return }
         central?.stopScan()
         state = .off
@@ -111,6 +115,7 @@ final class LaserMeter: NSObject {
     /// Lets go of the device and does not reconnect on the next launch.
     func disconnect() {
         UserDefaults.standard.removeObject(forKey: Self.remembered)
+        isWanted = false
         let old = peripheral
         reset()
         state = .off
@@ -198,6 +203,7 @@ final class LaserMeter: NSObject {
             state = .ready
             problem = nil
             UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.remembered)
+            isWanted = true
             note("Bereit")
         }
     }
@@ -287,7 +293,7 @@ extension LaserMeter: @MainActor CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         note("Bluetooth: Zustand \(central.state.rawValue)")
         if central.state != .poweredOn { reset() }
-        begin(central)
+        if isWanted || central.state != .poweredOn { begin(central) } else { state = .off }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover device: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {

@@ -14,6 +14,8 @@ struct RechenfadenApp: App {
             RootView()
                 .environment(model)
                 .onChange(of: phase) { if phase == .active { model.cloud.refresh() } else { model.saveNow() } }
+                // Quitting on the Mac need not pass through another phase.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in model.saveNow() }
         }
         // No `defaultSize`: on the Mac it snaps the window back after every resize (seen with SDK 27.3).
         .commands {

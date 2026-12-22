@@ -38,13 +38,16 @@ struct KeyCatcher: UIViewRepresentable {
         private func reclaimSoon() {
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(120))
+                // Dialogs and sheets answer to the keys themselves.
+                while let self, isCovered { try? await Task.sleep(for: .milliseconds(200)) }
                 guard let self, let window, !window.isTyping else { return }
                 claim()
             }
         }
 
         override func didMoveToWindow() { super.didMoveToWindow(); Task { claim() } }
-        func claim() { if active, window != nil, !isFirstResponder { becomeFirstResponder() } }
+        func claim() { if active, window != nil, !isCovered, !isFirstResponder { becomeFirstResponder() } }
+        private var isCovered: Bool { window?.rootViewController?.presentedViewController != nil }
 
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
             switch action {
@@ -58,6 +61,7 @@ struct KeyCatcher: UIViewRepresentable {
 
         // Arrow keys would otherwise move the system focus instead of the cursor.
         override var keyCommands: [UIKeyCommand]? {
+            guard !isCovered else { return nil }
             let plain = [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow, UIKeyCommand.inputHome, UIKeyCommand.inputEnd]
             let toEdge = [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow]
             return (plain.map { ($0, UIKeyModifierFlags()) } + toEdge.map { ($0, .command) }).map { input, flags in
@@ -88,6 +92,8 @@ struct KeyCatcher: UIViewRepresentable {
         }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            // A dialog does not always take the keys away.
+            guard !isCovered else { return super.pressesBegan(presses, with: event) }
             let unhandled = presses.filter { press in press.key.map { !collect($0, at: press.timestamp) } ?? true }
             if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
         }
@@ -144,6 +150,8 @@ struct KeyCatcher: UIViewRepresentable {
             case .keyboardEscape: model.closeKnob(); return true
             default: break
             }
+            // Page down, function keys and the like come with a name such as "UIKeyInputPageDown".
+            guard !key.characters.hasPrefix("UIKeyInput") else { return false }
             return key.characters.first.map { handle($0, all: key.characters) } ?? false
         }
 

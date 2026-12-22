@@ -73,7 +73,7 @@ public struct Quantity: Hashable, Sendable {
 public enum Units {
     /// Factor to the base unit.
     static let base: [String: (Double, String)] = [
-        "m": (1, "m"), "cm": (0.01, "m"), "€": (1, "€"), "h": (1, "h"), "min": (1.0 / 60, "h"),
+        "m": (1, "m"), "cm": (0.01, "m"), "mm": (0.001, "m"), "€": (1, "€"), "h": (1, "h"), "min": (1.0 / 60, "h"),
         "km": (1000, "m"), "l": (1, "l"), "kg": (1, "kg"), "kWh": (1, "kWh"), "Stk": (1, "Stk"),
     ]
 
