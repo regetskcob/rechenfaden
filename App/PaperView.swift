@@ -1,0 +1,289 @@
+import SwiftUI
+import ZahlenfeldKit
+
+struct PaperView: View {
+    @Environment(AppModel.self) private var model
+    @FocusState private var naming: UUID?
+    /// A glass card above the canvas, only as tall as its content.
+    var floating = false
+    @State private var content = 0.0
+    private let corner = 20.0
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            sized(list)
+                .onChange(of: model.editor.selection, initial: true) { reveal(proxy) }
+                .onChange(of: model.knob == nil) { reveal(proxy) }
+                .onChange(of: model.tourPointer) {
+                    guard let line = model.tour?.step?.line(in: model.sheet) else { return }
+                    withAnimation { proxy.scrollTo(line, anchor: .center) }
+                }
+                // The paper may only just have appeared.
+                .task {
+                    guard let line = model.tour?.step?.line(in: model.sheet), model.tour?.sheet == model.sheet.id else { return }
+                    try? await Task.sleep(for: .milliseconds(250))
+                    withAnimation { proxy.scrollTo(line, anchor: .center) }
+                }
+                .onChange(of: model.sheet.id) { reveal(proxy) }
+                .onChange(of: naming) {
+                    model.isNaming = naming != nil
+                    if let naming, naming != model.editor.selection { model.select(naming) }
+                }
+                .onDisappear { model.isNaming = false }
+                .task(id: model.headingToName) {
+                    guard let id = model.headingToName else { return }
+                    // The row has to be on screen before it can take the focus.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    naming = id
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+                    guard model.headingToName != nil else { return }
+                    model.headingToName = nil
+                    // Typing replaces the placeholder name.
+                    (note.object as? UITextField)?.selectAll(nil)
+                }
+        }
+    }
+
+    private var list: some View {
+        let lines = model.sheet.visibleLines
+        return List {
+            ForEach(lines) { line in
+                LineRow(line: line, naming: $naming)
+                    .id(line.id)
+                    .listRowInsets(EdgeInsets(top: PaperSize.above, leading: PaperSize.side, bottom: PaperSize.above, trailing: PaperSize.side))
+                    .listRowBackground(rowBackground(line, first: line.id == lines.first?.id, last: line.id == lines.last?.id))
+                    .listRowSeparator(line.id == lines.last?.id ? .hidden : .automatic, edges: .bottom)
+                    .listRowSeparator(floating && line.id == lines.first?.id ? .hidden : .automatic, edges: .top)
+                    .swipeActions { Button("Löschen", systemImage: "trash", role: .destructive) { model.edit { $0.delete(line.id) } } }
+                    .contextMenu { LineMenu(line: line) }
+            }
+            .onMove { from, to in
+                let target = lines.indices.contains(to) ? lines[to].id : nil
+                model.edit { editor in for id in from.map({ lines[$0].id }) { editor.move(id, before: target) } }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 10)
+    }
+
+    @ViewBuilder private func sized(_ list: some View) -> some View {
+        if floating {
+            list.listStyle(.plain)
+                .contentMargins(.vertical, 6, for: .scrollContent)
+                .scrollEdgeEffectHidden()
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom } action: { content = $1 }
+                .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.6))
+                .clipShape(.rect(cornerRadius: corner))
+                .glassEffect(.regular, in: .rect(cornerRadius: corner))
+                .frame(maxHeight: max(80, content))
+        } else {
+            list.listStyle(.insetGrouped)
+                .contentMargins(.top, 8, for: .scrollContent)
+                #if targetEnvironment(macCatalyst)
+                // The list's own margins come out uneven here, so the space is outside of it.
+                .contentMargins(.horizontal, 0, for: .scrollContent)
+                .padding(.horizontal, 10)
+                #endif
+        }
+    }
+
+    private func rowBackground(_ line: Line, first: Bool, last: Bool) -> some View {
+        #if targetEnvironment(macCatalyst)
+        // Without margins of its own the list no longer rounds its corners.
+        let top = first && !floating ? 12.0 : 0, bottom = last && !floating ? 12.0 : 0
+        let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top)
+        #else
+        let shape = Rectangle()
+        #endif
+        return shape.fill(floating ? .clear : Color(uiColor: .secondarySystemGroupedBackground).opacity(0.86))
+            .overlay { if line.id == model.editor.selection { shape.fill(Color.accentColor.opacity(0.10)) } else if let tint = model.tints[line.id] { shape.fill(tint.opacity(0.13)) } }
+    }
+
+    private func reveal(_ proxy: ScrollViewProxy) {
+        let id = model.editor.selection
+        // The panel changes its height in the same update; scroll once it has settled.
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            withAnimation { proxy.scrollTo(id) }
+        }
+    }
+}
+
+struct LineMenu: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+
+    var body: some View {
+        let result = model.evaluator.text(line.id)
+        if !result.isEmpty {
+            Button("Mit Ergebnis weiterrechnen", systemImage: "arrow.turn.down.right") { model.edit { $0.use(line.id) } }
+            Button("Ergebnis kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = result }
+        }
+        if !line.isHeading {
+            Button("Neue Gruppe ab hier", systemImage: "rectangle.badge.plus") { model.addGroup(at: line.id) }
+        }
+        if !line.references.isEmpty {
+            Menu("Verweise", systemImage: "link") {
+                ForEach(line.references, id: \.self) { source in
+                    Menu(model.sheet.name(of: source)) {
+                        Button("Anzeigen", systemImage: "arrow.up") { model.select(source) }
+                        Button("Verweis lösen", systemImage: "link.badge.plus") {
+                            if let index = line.atoms.firstIndex(of: .reference(source)) { model.edit { $0.unlink(line: line.id, at: index) } }
+                        }
+                    }
+                }
+            }
+        }
+        SplitButton(heading: line.id)
+        Button("Duplizieren", systemImage: "plus.square.on.square") { model.edit { $0.duplicate(line.id) } }
+        Button("Löschen", systemImage: "trash", role: .destructive) { model.edit { $0.delete(line.id) } }
+    }
+}
+
+struct LineRow: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+    var naming: FocusState<UUID?>.Binding
+
+    var body: some View {
+        let selected = line.id == model.editor.selection
+        let heading = line.isHeading && !selected
+        VStack(alignment: .leading, spacing: PaperSize.spacing) {
+            HStack(spacing: 5) {
+                SourceDot(line: line)
+                name(heading: heading)
+                if line.isHeading { GroupToggle(line: line, size: PaperSize.toggle) }
+            }
+            if line.isHeading && line.isCollapsed {
+                OutcomeTiles(lines: model.sheet.outcomes(of: line.id))
+            } else if !heading {
+                if model.evaluator.repeatsInput(line, in: model.sheet) {
+                    ConstantView(line: line).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ExpressionView(line: line, result: AnyView(ResultView(line: line, font: PaperSize.result)))
+                }
+            }
+        }
+        .contentShape(.rect)
+        .onTapGesture { naming.wrappedValue = nil; model.select(line.id) }
+    }
+
+    private func name(heading: Bool) -> some View {
+            TextField(model.sheet.name(of: line.id), text: Binding(
+                get: { line.name },
+                set: { name in model.edit(merge: "name-\(line.id)", keepsKnob: true) { $0.rename(line.id, to: name) } }
+            ))
+            .textFieldStyle(.plain)
+            .font(heading ? PaperSize.heading : PaperSize.name)
+            .foregroundStyle(heading ? .primary : .secondary)
+            .focused(naming, equals: line.id)
+            .submitLabel(.done)
+            .onSubmit { naming.wrappedValue = nil; if line.isHeading { model.edit { $0.enterGroup() } } }
+            .accessibilityLabel("Name der Zeile")
+    }
+}
+
+/// Separates the steps in between from what a group comes to.
+struct SplitButton: View {
+    @Environment(AppModel.self) private var model
+    let heading: UUID
+
+    var body: some View {
+        if !model.sheet.helpers(of: heading).isEmpty {
+            Button("Hilfsrechnungen abtrennen", systemImage: "rectangle.split.1x2") { model.splitHelpers(of: heading) }
+        }
+    }
+}
+
+struct GroupToggle: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+    var size = CGSize(width: 44, height: 36)
+
+    var body: some View {
+        Button { withAnimation(.snappy) { model.edit { $0.toggleGroup(line.id) } } } label: {
+            Image(systemName: "chevron.right").rotationEffect(.degrees(line.isCollapsed ? 0 : 90))
+                .font(size.height < 30 ? .footnote.weight(.semibold) : .body.weight(.semibold)).foregroundStyle(.tint)
+                .frame(width: size.width, height: size.height).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(line.isCollapsed ? "Gruppe aufklappen" : "Gruppe zuklappen")
+    }
+}
+
+/// What a collapsed group comes to, readable at a glance.
+private struct OutcomeTiles: View {
+    @Environment(AppModel.self) private var model
+    let lines: [Line]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: PaperSize.tile), spacing: PaperSize.side * 0.6)], spacing: PaperSize.side * 0.6) {
+            ForEach(lines) { line in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        SourceDot(line: line)
+                        Text(model.sheet.name(of: line.id)).font(PaperSize.name).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    ResultView(line: line, font: PaperSize.result)
+                }
+                .frame(maxWidth: .infinity, minHeight: PaperSize.tileHeight, alignment: .leading)
+                .padding(.horizontal, PaperSize.side * 0.75).padding(.vertical, PaperSize.above)
+                .background(.tint.opacity(0.08), in: .rect(cornerRadius: PaperSize.tileCorner))
+                .overlay { if line.id == model.editor.selection { RoundedRectangle(cornerRadius: PaperSize.tileCorner).strokeBorder(.tint, lineWidth: 1.5) } }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A typed number, shown once: to turn and edit, or to tap while another line waits for a value.
+struct ConstantView: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+    var compact = false
+    var font = PaperSize.expression
+
+    var body: some View {
+        if model.editor.awaitsOperand && line.id != model.editor.selection {
+            ResultView(line: line, font: font).frame(minHeight: compact ? 0 : PaperSize.line)
+        } else {
+            ExpressionView(line: line, compact: compact, valueFont: font)
+        }
+    }
+}
+
+struct ResultView: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+    var font = Font.system(.title3, design: .rounded, weight: .semibold)
+
+    var body: some View {
+        let outcome = model.evaluator.result(line.id), text = model.evaluator.text(line.id)
+        if let error = outcome.error {
+            Label(error, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote).foregroundStyle(.red).multilineTextAlignment(.trailing)
+                .frame(maxWidth: 170, alignment: .trailing)
+        } else if !text.isEmpty {
+            // With a gap to fill, every other result is something to tap.
+            let offered = model.editor.awaitsOperand && line.id != model.editor.selection
+            Button { model.edit { $0.use(line.id) } } label: {
+                Text(text)
+                    .font(font).monospacedDigit()
+                    .underline(offered, pattern: .dot, color: .secondary)
+                    .foregroundStyle(highlighted ? Color.accentColor : .primary)
+                    .contentTransition(.numericText())
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .buttonStyle(.plain)
+            .hoverEffect()
+            .accessibilityLabel("Ergebnis \(text)")
+            .accessibilityHint("Mit diesem Ergebnis weiterrechnen")
+        }
+    }
+
+    /// While a number is turned, everything that moves with it lights up.
+    private var highlighted: Bool { model.knob.map { model.sheet.dependents(of: $0.line).contains(line.id) } ?? false }
+}

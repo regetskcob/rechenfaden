@@ -1,0 +1,58 @@
+name: Zahlenfeld
+options:
+  bundleIdPrefix: de.kalkar-it
+  deploymentTarget: { iOS: "26.0" }
+  developmentLanguage: de
+  createIntermediateGroups: true
+packages:
+  ZahlenfeldKit: { path: ZahlenfeldKit }
+configFiles: { Debug: Config/Signing.xcconfig, Release: Config/Signing.xcconfig }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Zahlenfeld:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies: [{ package: ZahlenfeldKit }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.kalkar-it.zahlenfeld
+        # iPhone, iPad and Mac (Catalyst with the native Mac idiom)
+        TARGETED_DEVICE_FAMILY: "1,2,6"
+        SUPPORTS_MACCATALYST: YES
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # YES needs the container iCloud.de.kalkar-it.zahlenfeld in the developer account and a provisioning profile.
+        ICLOUD_SYNC: "NO"
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Entitlements/iOS-$(ICLOUD_SYNC).entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Entitlements/Mac-$(ICLOUD_SYNC).entitlements
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Zahlenfeld
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        ITSAppUsesNonExemptEncryption: false
+        NSBluetoothAlwaysUsageDescription: Zahlenfeld übernimmt Messwerte von deinem Lasermessgerät direkt in die Rechnung.
+        SyncsWithICloud: $(ICLOUD_SYNC)
+        # Changes from other devices
+        UIBackgroundModes: [remote-notification]
+        # Trackpad pinches reach the canvas
+        UIApplicationSupportsIndirectInputEvents: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+schemes:
+  Zahlenfeld:
+    build: { targets: { Zahlenfeld: all } }

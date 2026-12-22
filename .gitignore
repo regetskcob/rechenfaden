@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+# erzeugt von XcodeGen aus project.yml
+Zahlenfeld.xcodeproj/
+App/Info.plist
+# eigenes Entwicklerteam
+Config/Local.xcconfig
