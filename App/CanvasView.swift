@@ -7,7 +7,7 @@ struct CanvasView: View {
     /// What the floating paper covers on the left.
     var leading = 0.0
     /// The buttons at the bottom stay clear of the cards.
-    private let buttons = 64.0
+    private let buttons = BarButtonStyle.height + 24
 
     private typealias L = CanvasLayout
 
@@ -58,49 +58,96 @@ struct CanvasView: View {
     }
 
     private var controls: some View {
-        GlassEffectContainer { ViewThatFits(in: .horizontal) { buttonRow(short: false); buttonRow(short: true) } }
+        ViewThatFits(in: .horizontal) {
+            buttonRow(short: false, switches: wide)
+            buttonRow(short: true, switches: wide)
+            buttonRow(short: true, switches: false)
+        }
             .padding(14)
             // Only beside the paper.
             .padding(.leading, leading)
     }
 
     /// Short, only the most used button keeps its title.
-    private func buttonRow(short: Bool) -> some View {
+    /// Without switches, one button changes between the two kinds of formulas.
+    private func buttonRow(short: Bool, switches: Bool) -> some View {
         let zoom = model.canvasZoom
-        return HStack {
-            @Bindable var model = model
-            if wide {
-                Picker("Formeln", selection: $model.formulas.animation(.snappy)) {
-                    Text("Einfach").tag(FormulaStyle.simple)
-                    Text("Mathematisch").tag(FormulaStyle.math)
+        return HStack(spacing: 6) {
+            if switches {
+                HStack(spacing: 0) {
+                    formulaButton("Einfach", .simple)
+                    formulaButton("Mathematisch", .math)
                 }
-                .pickerStyle(.segmented).fixedSize()
+                .background(.quaternary.opacity(0.6), in: .capsule)
+                .accessibilityElement(children: .contain).accessibilityLabel("Formeln")
             } else {
                 let math = model.formulas == .math
                 Button(math ? "Einfache Formeln" : "Mathematische Formeln", systemImage: math ? "list.bullet.rectangle" : "function") { withAnimation(.snappy) { model.formulas = math ? .simple : .math } }
-                    .labelStyle(.iconOnly)
+                    .labelStyle(.iconOnly).buttonStyle(BarButtonStyle(isIcon: true)).help(math ? "Einfache Formeln" : "Mathematische Formeln")
             }
             Button(zoom.fits ? "Originalgröße" : "Alles zeigen", systemImage: zoom.fits ? "1.magnifyingglass" : "arrow.down.right.and.arrow.up.left") {
                 if zoom.fits { zoom.showOriginal() } else { zoom.showAll() }
             }
-            .labelStyle(.iconOnly).help(zoom.fits ? "Originalgröße" : "Alles zeigen")
+            .labelStyle(.iconOnly).buttonStyle(BarButtonStyle(isIcon: true)).help(zoom.fits ? "Originalgröße" : "Alles zeigen")
             if model.sheet.lines.contains(where: { $0.position != nil }) {
                 titled(tidy, short: short).help("Ordnen")
             }
             titled(newGroup, short: short).help("Neue Gruppe")
             Button("Neue Zahl", systemImage: "plus") { model.edit { $0.appendLine() }; model.padOpen = true }.fixedSize()
         }
-        .buttonStyle(.glass)
-        .controlSize(.large)
+        .buttonStyle(BarButtonStyle())
+        .padding(5)
+        // Clear glass alone lets cards and threads shine through the titles.
+        .background(Color(.systemBackground).opacity(0.7), in: .capsule)
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    private func formulaButton(_ title: String, _ style: FormulaStyle) -> some View {
+        let isOn = model.formulas == style
+        return Button(title) { withAnimation(.snappy) { model.formulas = style } }
+            .fixedSize()
+            .buttonStyle(BarButtonStyle(fill: isOn ? .selected : .none))
+            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
 private extension CanvasView {
     @ViewBuilder func titled(_ button: some View, short: Bool) -> some View {
-        if short { button.labelStyle(.iconOnly) } else { button.fixedSize() }
+        if short { button.labelStyle(.iconOnly).buttonStyle(BarButtonStyle(isIcon: true)) } else { button.fixedSize() }
     }
     var tidy: some View { Button("Ordnen", systemImage: "rectangle.3.group") { withAnimation(.snappy) { model.edit { $0.tidy() } } } }
     var newGroup: some View { Button("Neue Gruppe", systemImage: "rectangle.badge.plus") { model.addGroup() } }
+}
+
+/// All buttons of the bar below the canvas: one height, and one least width for those with a title.
+private struct BarButtonStyle: ButtonStyle {
+    enum Fill { case none, plain, selected }
+    var fill = Fill.plain
+    var isIcon = false
+
+    #if targetEnvironment(macCatalyst)
+    static let height = 32.0, titleWidth = 132.0, font = Font.system(size: 13, weight: .medium)
+    #else
+    static let height = 44.0, titleWidth = 116.0, font = Font.subheadline.weight(.medium)
+    #endif
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Self.font).lineLimit(1)
+            .padding(.horizontal, isIcon ? 0 : 12)
+            .frame(minWidth: isIcon ? Self.height : Self.titleWidth)
+            .frame(height: Self.height)
+            .background {
+                switch fill {
+                case .none: Color.clear
+                case .plain: Capsule().fill(.quaternary.opacity(0.6))
+                case .selected: Capsule().fill(Color(.systemBackground)).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                }
+            }
+            .contentShape(.capsule)
+            .hoverEffect(.highlight)
+            .opacity(configuration.isPressed ? 0.5 : 1)
+    }
 }
 
 /// The cards, groups and threads at their original size. Lives inside the zooming scroll view.
