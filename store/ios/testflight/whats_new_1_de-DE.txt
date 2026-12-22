@@ -1,0 +1,17 @@
+Willkommen beim ersten Rechenfaden zum Ausprobieren!
+
+Schaut euch gern besonders das an:
+
+• Die Einführung mit dem Blatt „Wandfarbe“: Kommt ihr ohne Erklärung durch?
+• Fäden ziehen: Vom Kreis unter einer Karte zu einer anderen, dann zählt der Wert dort mit.
+• An einer Zahl ziehen und zusehen, wie sich alles ändert.
+• „Rechnung beschreiben“: Schreibt in eigenen Worten, was ihr ausrechnen wollt. Dafür braucht das Gerät Apple Intelligence, ohne gibt es fertige Beispiele.
+• Auf iPad und Mac mit der Tastatur in einer Rechnung schreiben, auch mitten in der Zeile.
+• Falls ihr ein Lasermessgerät von Leica, Stabila oder Bosch mit Bluetooth habt: im Menü unter „Lasermessgerät“ verbinden. Das konnte ich noch nicht mit allen Geräten testen, also sagt mir bitte auch, wenn es nicht klappt.
+
+Eure Blätter bleiben auf dem Gerät. Einen Abgleich über iCloud gibt es in dieser Version noch nicht.
+
+Wenn etwas hakt oder fehlt: Macht einen Screenshot und teilt ihn über TestFlight, dann landet er direkt bei mir.
+
+Viel Spaß beim Rechnen
+Daniel
