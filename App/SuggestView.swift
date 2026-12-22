@@ -1,6 +1,6 @@
 import FoundationModels
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// A task in words becomes a proposed chain, shown for checking before it turns into a sheet.
 struct SuggestView: View {

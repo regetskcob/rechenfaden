@@ -1,15 +1,15 @@
 #!/bin/sh
 # Tests the calculation core and builds the app for iOS and the Mac, all at the same time.
 cd "$(dirname "$0")/.." || exit 1
-build=$(mktemp -d "${TMPDIR:-/tmp}/zahlenfeld-check.XXXXXX")
+build=$(mktemp -d "${TMPDIR:-/tmp}/rechenfaden-check.XXXXXX")
 trap 'rm -rf "$build"' EXIT
 xcodegen generate --quiet || exit 1
 
 app() {
-  xcodebuild -project Zahlenfeld.xcodeproj -scheme Zahlenfeld -destination "$2" -derivedDataPath "$build/$1" \
+  xcodebuild -project Rechenfaden.xcodeproj -scheme Rechenfaden -destination "$2" -derivedDataPath "$build/$1" \
     -quiet CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build >"$build/$1.log" 2>&1
 }
-swift test --package-path ZahlenfeldKit >"$build/tests.log" 2>&1 & tests=$!
+swift test --package-path RechenfadenKit >"$build/tests.log" 2>&1 & tests=$!
 app ios "generic/platform=iOS Simulator" & ios=$!
 app mac "platform=macOS,variant=Mac Catalyst,arch=arm64" & mac=$!
 

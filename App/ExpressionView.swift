@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// The expression of a line as separate pieces, drawn like a formula in Numbers: every source is a capsule in its own
 /// color, brackets are shaded areas. Numbers can be turned, sources opened.

@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// A pointer needs no finger-sized keys, and most typing on a Mac happens on its keyboard.
 enum KeySize {

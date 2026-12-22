@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ZahlenfeldKit
+@testable import RechenfadenKit
 
 /// The example with everything in one group, as it was before the helpers got their own.
 private func terrace() -> SheetEditor {
@@ -1032,7 +1032,7 @@ private extension SheetEditor {
 
 @Suite struct Safeguards {
     @Test func aFileThatCannotBeOpenedStaysInPlace() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "zahlenfeld-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "rechenfaden-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         // A folder in place of the file exists but cannot be read as one.
         let url = folder.appending(path: "blaetter.json")

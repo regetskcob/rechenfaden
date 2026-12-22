@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// Finds and connects the measuring device. The log shows what the device really sends.
 struct LaserView: View {

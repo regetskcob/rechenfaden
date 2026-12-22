@@ -1,4 +1,4 @@
-# Zahlenfeld
+# Rechenfaden
 
 Ein Rechner für iPhone, iPad und Mac, in dem Zahlen Namen haben und miteinander verbunden sind. Ändert sich eine, rechnet alles mit.
 
@@ -28,7 +28,7 @@ Nötig sind Xcode 27 und [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
 xcodegen generate
-open Zahlenfeld.xcodeproj
+open Rechenfaden.xcodeproj
 ```
 
 Für echte Geräte `Config/Local.xcconfig` mit dem eigenen Entwicklerteam anlegen (`DEVELOPMENT_TEAM = ABCDE12345`) und in `project.yml` eine eigene Bundle-ID eintragen. Im Simulator geht es ohne.
@@ -41,7 +41,7 @@ tool/check.sh
 
 ## Mehr
 
-Aufbau, Dateiformat und die Entscheidungen mit ihren Gründen stehen im [Wiki](https://github.com/regetskcob/zahlenfeld/wiki).
+Aufbau, Dateiformat und die Entscheidungen mit ihren Gründen stehen im [Wiki](https://github.com/regetskcob/rechenfaden/wiki).
 
 Die Protokolle der Messgeräte stammen nicht von den Herstellern, sondern aus [dsisnero/disto](https://github.com/dsisnero/disto), [emlama/glm-mcp](https://github.com/emlama/glm-mcp) und [Kriechi/ble-bosch-plr-30-c](https://github.com/Kriechi/ble-bosch-plr-30-c), alle unter MIT. Leica, DISTO, Bosch und STABILA sind Marken ihrer Inhaber, die mit diesem Projekt nichts zu tun haben.
 

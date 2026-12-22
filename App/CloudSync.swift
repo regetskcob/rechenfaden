@@ -1,6 +1,6 @@
 import CloudKit
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// Keeps the sheets the same on all devices, one private iCloud record per sheet.
 /// What wins when devices disagree is decided in `SyncBook`; this class only carries it out.
@@ -24,7 +24,7 @@ final class CloudSync {
         var cleared: Set<UUID> = []
     }
 
-    private static let container = "iCloud.de.kalkar-it.zahlenfeld", zone = CKRecordZone.ID(zoneName: "Blaetter")
+    private static let container = "iCloud.de.kalkar-it.rechenfaden", zone = CKRecordZone.ID(zoneName: "Blaetter")
     /// Raise it when older versions could no longer read a record without losing something.
     private static let format = 1
 

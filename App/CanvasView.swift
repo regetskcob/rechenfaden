@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 struct CanvasView: View {
     @Environment(AppModel.self) private var model

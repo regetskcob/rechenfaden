@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// Takes hardware keys, copy and paste while no text field is active.
 struct KeyCatcher: UIViewRepresentable {

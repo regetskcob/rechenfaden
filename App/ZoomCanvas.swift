@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// How the canvas is shown. Shared between the buttons, the menu commands and the scroll view.
 @Observable

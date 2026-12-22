@@ -1,6 +1,6 @@
 import CoreBluetooth
 import Observation
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// The Bluetooth connection to a laser measuring device.
 ///
@@ -148,7 +148,7 @@ final class LaserMeter: NSObject {
         case .poweredOn: break
         case .unknown, .resetting: state = .searching; return
         case .poweredOff: state = .blocked("Bluetooth ist ausgeschaltet."); return
-        case .unauthorized: state = .blocked("Zahlenfeld darf Bluetooth nicht benutzen. Erlaube es in den Einstellungen unter Datenschutz."); return
+        case .unauthorized: state = .blocked("Rechenfaden darf Bluetooth nicht benutzen. Erlaube es in den Einstellungen unter Datenschutz."); return
         default: state = .blocked("Dieses Gerät kann kein Bluetooth."); return
         }
         state = .searching

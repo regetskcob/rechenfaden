@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// The floating glass panel: number wheel, keypad or text entry.
 struct InputPanel: View {

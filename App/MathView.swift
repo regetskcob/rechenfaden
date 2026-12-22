@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// The formula of a card in mathematical notation. Gets smaller until it fits the card.
 struct MathView: View {

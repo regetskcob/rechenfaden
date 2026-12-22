@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 enum SheetView: String { case paper, canvas }
 /// How the cards on the canvas write their formulas.
@@ -40,7 +40,7 @@ final class AppModel {
     private var canSave = true
     let cloud: CloudSync
 
-    init(store: SheetStore = SheetStore(url: .applicationSupportDirectory.appending(path: "Zahlenfeld/blaetter.json"))) {
+    init(store: SheetStore = SheetStore(url: .applicationSupportDirectory.appending(path: "Rechenfaden/blaetter.json"))) {
         self.store = store
         cloud = CloudSync(file: store.url.deletingLastPathComponent().appending(path: "abgleich.json"))
         var loaded: [Sheet]?
@@ -189,7 +189,7 @@ final class AppModel {
     }
 
     /// What the target would come to.
-    func preview(_ joining: Joining, by operation: ZahlenfeldKit.Operation) -> String {
+    func preview(_ joining: Joining, by operation: RechenfadenKit.Operation) -> String {
         var trial = editor
         trial.link(joining.source, to: joining.target, by: operation)
         return Evaluator(trial.sheet).result(joining.target).text

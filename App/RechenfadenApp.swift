@@ -1,8 +1,8 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 @main
-struct ZahlenfeldApp: App {
+struct RechenfadenApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var phase
 

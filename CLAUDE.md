@@ -1,9 +1,9 @@
-# Zahlenfeld
+# Rechenfaden
 
 Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe Rechnung.
 
 - `project.yml` ist die Quelle, das Xcode-Projekt entsteht mit `xcodegen generate`.
-- Rechnen, Bearbeiten, Kartenlayout und Speichern liegen in `ZahlenfeldKit` und haben Tests. `App` enthält nur Oberfläche.
+- Rechnen, Bearbeiten, Kartenlayout und Speichern liegen in `RechenfadenKit` und haben Tests. `App` enthält nur Oberfläche.
 - Lasermessgerät: Verbindung in `App/LaserMeter.swift`, Pakete (`LaserDialect`) und Übernahme im Kit.
   Die Protokolle stammen aus offenen Projekten, nicht von den Herstellern. Im Simulator gibt es statt Bluetooth Übungsgeräte.
 - Prüfen: `tool/check.sh` (Tests, Bau für iOS und Mac).
@@ -16,7 +16,7 @@ Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe
 - Neue Felder in `Line` oder `Sheet` nur mit `decodeIfPresent` und Standardwert lesen.
 - Fälle von `Atom` und `Operation` nie umbenennen oder entfernen, ihr Name steht in den Dateien.
 - Bei jeder Änderung am Format eine Datei der bisherigen Fassung nach
-  `ZahlenfeldKit/Tests/ZahlenfeldKitTests/Fixtures` legen. Vorhandene Dateien dort nie ändern oder löschen.
+  `RechenfadenKit/Tests/RechenfadenKitTests/Fixtures` legen. Vorhandene Dateien dort nie ändern oder löschen.
 
 ## Fläche und Formeln
 

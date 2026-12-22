@@ -1,5 +1,5 @@
 import SwiftUI
-import ZahlenfeldKit
+import RechenfadenKit
 
 /// One step of the introduction at a time, next to the sheet it is about.
 struct TourCard: View {

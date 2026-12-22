@@ -6,7 +6,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 # erzeugt von XcodeGen aus project.yml
-Zahlenfeld.xcodeproj/
+Rechenfaden.xcodeproj/
 App/Info.plist
 # eigenes Entwicklerteam
 Config/Local.xcconfig
