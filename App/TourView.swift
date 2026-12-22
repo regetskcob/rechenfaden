@@ -18,8 +18,8 @@ struct TourCard: View {
                     Text(tour.step.map(title) ?? "Das war’s schon").font(.headline)
                     Text(tour.step.map(text) ?? "Du kannst hier weiterrechnen, ein Beispiel öffnen oder ein leeres Blatt beginnen.")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    if let step = tour.step {
-                        Button(step == .pullThread && !wide && model.view == .paper ? "Zur Fläche" : "Zeigen") { model.pointOut(wide: wide) }
+                    if tour.step != nil {
+                        Button("Zeigen") { model.pointOut(wide: wide) }
                             .font(.subheadline.weight(.semibold)).buttonStyle(.borderless).padding(.top, 2)
                     } else {
                         Button("Beispiele ansehen") { model.tour = nil; model.welcome = .examples }
@@ -65,7 +65,7 @@ struct TourCard: View {
         case .followColours: "Tippe auf die Zeile „Eimer“. Jede Farbe in der Formel gehört zu einem Wert."
         case .pullThread:
             wide || model.view == .canvas ? "Zieh vom Kreis unter „Zubehör“ einen Faden auf „Gesamt“, dann zählt es mit."
-                : "Auf der Fläche ist jede Zeile eine Karte. Dort ziehst du Fäden von Wert zu Wert."
+                : "Halte „Zubehör“ gedrückt und zieh es auf „Gesamt“, dann zählt es mit. Auf der Fläche geht das mit Fäden."
         case .addNumber: "Tippe auf \(wide || model.view == .canvas ? "„Neue Zahl“" : "die Taste ⏎") und gib etwas ein, zum Beispiel 12 €."
         }
     }

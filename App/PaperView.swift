@@ -10,11 +10,13 @@ struct PaperView: View {
     /// A glass card above the canvas, only as tall as its content.
     var floating = false
     @State private var content = 0.0
+    @State private var drag = RowDrag()
     private let corner = 20.0
 
     var body: some View {
         ScrollViewReader { proxy in
             sized(list)
+                .overlay { RowLanding(model: model, drag: drag, proxy: proxy) }
                 .onChange(of: model.editor.selection, initial: true) { reveal(proxy) }
                 .onChange(of: model.knob == nil) { reveal(proxy) }
                 .onChange(of: model.tourPointer) {
@@ -28,6 +30,8 @@ struct PaperView: View {
                     withAnimation { proxy.scrollTo(line, anchor: .center) }
                 }
                 .onChange(of: model.sheet.id) { reveal(proxy) }
+                // The keyboard takes longer than the panel to come and go.
+                .onChange(of: model.textEntry == nil) { reveal(proxy, after: 450) }
                 // Pinning the total takes room from the list.
                 .onChange(of: model.sheet.pinned) { reveal(proxy) }
                 .onChange(of: naming) {
@@ -59,18 +63,19 @@ struct PaperView: View {
         return List {
             ForEach(lines) { line in
                 LineRow(line: line, naming: $naming)
+                    .padding(.horizontal, PaperSize.side).padding(.vertical, PaperSize.above)
+                    .contentShape(.rect)
+                    .modifier(RowDragging(line: line, drag: drag))
                     .id(line.id)
-                    .listRowInsets(EdgeInsets(top: PaperSize.above, leading: PaperSize.side, bottom: PaperSize.above, trailing: PaperSize.side))
+                    // The whole row takes drops, so it brings its own margins.
+                    .listRowInsets(EdgeInsets())
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in CGFloat(PaperSize.side) }
+                    .alignmentGuide(.listRowSeparatorTrailing) { $0.width - PaperSize.side }
                     .listRowBackground(rowBackground(line, first: line.id == lines.first?.id, last: line.id == lines.last?.id))
                     .listRowSeparator(line.id == lines.last?.id ? .hidden : .automatic, edges: .bottom)
                     .listRowSeparator(floating && line.id == lines.first?.id ? .hidden : .automatic, edges: .top)
                     .swipeActions { Button("Löschen", systemImage: "trash", role: .destructive) { model.edit { $0.delete(line.id) } } }
-                    .contextMenu { LineMenu(line: line) }
-            }
-            .onMove { from, to in
-                // The end of the list is still above the total.
-                let target = lines.indices.contains(to) ? lines[to].id : model.sheet.pinned.flatMap { $0 == model.sheet.lines.last?.id ? $0 : nil }
-                model.edit { editor in for id in from.map({ lines[$0].id }) { editor.move(id, before: target) } }
+                    .lineContextMenu(line)
             }
         }
         .scrollContentBackground(.hidden)
@@ -119,7 +124,8 @@ struct PaperView: View {
             .padding(.horizontal, PaperSize.side).padding(.vertical, PaperSize.above + 2)
             .background { if line.id == model.editor.selection { Color.accentColor.opacity(0.10) } else if let tint = model.tints[line.id] { tint.opacity(0.13) } }
             .contentShape(.rect)
-            .contextMenu { LineMenu(line: line) }
+            .modifier(RowDragging(line: line, drag: drag, pinned: true))
+            .lineContextMenu(line)
     }
 
     private func rowBackground(_ line: Line, first: Bool, last: Bool) -> some View {
@@ -134,13 +140,39 @@ struct PaperView: View {
             .overlay { if line.id == model.editor.selection { shape.fill(Color.accentColor.opacity(0.10)) } else if let tint = model.tints[line.id] { shape.fill(tint.opacity(0.13)) } }
     }
 
-    private func reveal(_ proxy: ScrollViewProxy) {
-        let id = model.editor.selection
+    private func reveal(_ proxy: ScrollViewProxy, after delay: Int = 80) {
         // The panel changes its height in the same update; scroll once it has settled.
         Task {
-            try? await Task.sleep(for: .milliseconds(80))
-            withAnimation { proxy.scrollTo(id) }
+            try? await Task.sleep(for: .milliseconds(delay))
+            withAnimation { proxy.scrollTo(model.editor.selection) }
         }
+    }
+}
+
+private extension View {
+    /// On the Mac a right click opens the menu. Under a finger it would open while the row is held to drag it,
+    /// right where the row is dragged to, and letting go would choose from it. There the selected row has a button.
+    @ViewBuilder func lineContextMenu(_ line: Line) -> some View {
+        #if targetEnvironment(macCatalyst)
+        contextMenu { LineMenu(line: line) }
+        #else
+        self
+        #endif
+    }
+}
+
+private struct LineMenuButton: View {
+    let line: Line
+
+    var body: some View {
+        Menu { LineMenu(line: line) } label: {
+            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.tint)
+                .frame(width: 44, height: 40, alignment: .trailing).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // Selecting a row must not make it taller.
+        .padding(.vertical, -14)
+        .accessibilityLabel("Zeile bearbeiten")
     }
 }
 
@@ -154,6 +186,7 @@ struct LineMenu: View {
             Button("Mit Ergebnis weiterrechnen", systemImage: "arrow.turn.down.right") { model.edit { $0.use(line.id) } }
             Button("Ergebnis kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = result }
         }
+        LinkMenu(line: line)
         UnitMenu(line: line)
         if !line.isHeading {
             Button("Neue Gruppe ab hier", systemImage: "rectangle.badge.plus") { model.addGroup(at: line.id) }
@@ -187,6 +220,21 @@ struct LineMenu: View {
     }
 }
 
+/// The same as dragging the line onto another one.
+struct LinkMenu: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+
+    var body: some View {
+        let targets = model.sheet.lines.filter { !$0.isBlank && model.sheet.canLink(line.id, to: $0.id) }
+        if !targets.isEmpty {
+            Menu("Verknüpfen mit", systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
+                ForEach(targets) { target in Button(model.sheet.name(of: target.id)) { model.join(line.id, to: target.id) } }
+            }
+        }
+    }
+}
+
 /// The unit a result is shown in. The calculation does not change.
 struct UnitMenu: View {
     @Environment(AppModel.self) private var model
@@ -210,6 +258,8 @@ struct LineRow: View {
     @Environment(AppModel.self) private var model
     let line: Line
     var naming: FocusState<UUID?>.Binding
+    /// The name has been tapped and takes the focus next.
+    @State private var opensName = false
 
     var body: some View {
         let selected = line.id == model.editor.selection
@@ -219,6 +269,9 @@ struct LineRow: View {
                 SourceDot(line: line)
                 name(heading: heading)
                 if line.isHeading { GroupToggle(line: line, size: PaperSize.toggle) }
+                #if !targetEnvironment(macCatalyst)
+                if selected { LineMenuButton(line: line) }
+                #endif
             }
             if line.isHeading && line.isCollapsed {
                 OutcomeTiles(lines: model.sheet.outcomes(of: line.id))
@@ -243,6 +296,17 @@ struct LineRow: View {
             .font(heading ? PaperSize.heading : PaperSize.name)
             .foregroundStyle(heading ? .primary : .secondary)
             .focused(naming, equals: line.id)
+            // Held down, a text field shows its magnifier. Until it is being edited, that belongs to dragging the row.
+            // A field that takes no touches takes no focus either, so it has to open first.
+            .allowsHitTesting(opensName || naming.wrappedValue == line.id || model.headingToName == line.id)
+            .overlay { if naming.wrappedValue != line.id { Color.clear.contentShape(.rect).onTapGesture { opensName = true } } }
+            .accessibilityAction { opensName = true }
+            .task(id: opensName) {
+                guard opensName else { return }
+                try? await Task.sleep(for: .milliseconds(30))
+                naming.wrappedValue = line.id
+                opensName = false
+            }
             .submitLabel(.done)
             .onSubmit { naming.wrappedValue = nil; if line.isHeading { model.edit { $0.enterGroup() } } }
             .accessibilityLabel("Name der Zeile")

@@ -1,0 +1,19 @@
+Neu in diesem Build:
+
+• Zeilen in der Liste ziehen: Haltet eine Zeile gedrückt. Zwischen zwei Zeilen losgelassen, wird sie einsortiert. Auf einer anderen Zeile losgelassen, wird sie mit ihr verknüpft, so wie mit einem Faden auf der Fläche.
+• Namen in die Formel tippen: Über „Abc“ könnt ihr zum Beispiel „+ Zubehör“ schreiben. Die App schlägt passende Werte vor und zeigt das Ergebnis schon beim Tippen.
+• Die Beispiele stehen jetzt direkt in der Blätterliste und als eigener Punkt im Menü des Blatts.
+• Auf iPhone und iPad öffnet „•••“ in der ausgewählten Zeile das Menü, das vorher beim Gedrückthalten kam.
+
+Probiert gern besonders das aus:
+
+• Zieht in „Wandfarbe“ das Zubehör auf „Gesamt“. Ist klar, wann sortiert und wann verknüpft wird?
+• Zieht eine Zeile in einer langen Rechnung bis an den Rand. Läuft die Liste gut mit?
+• Auf iPad und Mac ist das Ziehen noch wenig erprobt. Sagt mir, wenn dort etwas hakt.
+
+Eure Blätter bleiben auf dem Gerät. Einen Abgleich über iCloud gibt es auch in dieser Version noch nicht.
+
+Wenn etwas hakt oder fehlt: Macht einen Screenshot und teilt ihn über TestFlight, dann landet er direkt bei mir.
+
+Danke fürs Ausprobieren
+Daniel

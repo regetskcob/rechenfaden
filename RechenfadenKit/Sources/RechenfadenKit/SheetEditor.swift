@@ -311,6 +311,34 @@ public struct SheetEditor: Hashable, Sendable {
         stayBelowCollapsedGroup()
     }
 
+    /// Takes typed text. A name, or text that goes on with the calculation, lands at the cursor of the selected formula.
+    /// Everything else becomes a line of its own. `choices` are lines picked by hand, for names that exist more than once.
+    public mutating func enter(_ text: String, choosing choices: [TextReader.Choice] = []) {
+        let reading = TextReader.read(text, in: sheet, choosing: choices, without: selection)
+        guard !reading.atoms.isEmpty else { return }
+        let leading = TextReader.leadingOperation(text)
+        let blocked = sheet.dependents(of: selection).union([selection])
+        guard reading.name.isEmpty, !line.atoms.isEmpty, !reading.atoms.contains(where: { $0.referenced.map(blocked.contains) ?? false }),
+              awaitsOperand || leading != nil || reading.atoms.count == 1 && reading.atoms[0].referenced != nil else { add(reading); return }
+        // "mal Breite" goes on with what is there, also when the cursor stands in front of it.
+        if leading != nil, cursor == 0 { cursor = line.atoms.count }
+        // As on the keypad, a new operation takes the place of the one that is waiting.
+        if leading != nil, previous?.isOperation == true { sheet.lines[index].atoms.remove(at: cursor - 1); cursor -= 1 }
+        // Never into the middle of a number, and not between it and its unit.
+        if previous?.isDigit == true { cursor = Self.number(in: line.atoms, at: cursor).upperBound }
+        while !awaitsOperand, cursor < line.atoms.count, line.atoms[cursor].isUnit || [.percent, .squared].contains(line.atoms[cursor]) { cursor += 1 }
+        let evaluator = Evaluator(sheet), joint = Atom.operation(Self.joint(evaluator.result(selection).quantity, evaluator.evaluate(reading.atoms, in: sheet).quantity))
+        var atoms = reading.atoms
+        if !awaitsOperand, atoms[0].isOperation != true { atoms.insert(leading ?? joint, at: 0) }
+        if cursor < line.atoms.count, let last = atoms.last, !last.expectsOperand {
+            let next = line.atoms[cursor]
+            if !next.isOperation, !next.isUnit, ![.close, .separator, .percent, .squared].contains(next) { atoms.append(joint) }
+        }
+        reveal(selection)
+        put(atoms)
+        notice = nil
+    }
+
     /// Takes a result from a measuring device and goes on to the next field.
     ///
     /// A gap in the calculation takes it. A line that is nothing but a value of the same kind gets the new one.
@@ -405,13 +433,16 @@ public struct SheetEditor: Hashable, Sendable {
         let evaluator = Evaluator(sheet)
         var atoms = sheet.lines[position].atoms
         if let last = atoms.last, !last.expectsOperand {
-            let a = evaluator.result(target).quantity, b = evaluator.result(source).quantity
-            let adds = a.flatMap { a in b.map { !a.isPercent && !$0.isPercent && Parser.sameDimensions(a, $0) } } ?? false
-            atoms.append(.operation(operation ?? (adds ? .add : .multiply)))
+            atoms.append(.operation(operation ?? Self.joint(evaluator.result(target).quantity, evaluator.result(source).quantity)))
         }
         atoms.append(.reference(source))
         sheet.lines[position].atoms = atoms
         select(target, opensGroup: false)
+    }
+
+    private static func joint(_ a: Quantity?, _ b: Quantity?) -> Operation {
+        guard let a, let b, !a.isPercent, !b.isPercent else { return .multiply }
+        return Parser.sameDimensions(a, b) ? .add : .multiply
     }
 
     private mutating func refuseCycle(from source: UUID, into target: UUID) -> Bool {

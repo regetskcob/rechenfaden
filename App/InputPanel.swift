@@ -75,19 +75,20 @@ private struct TextEntryView: View {
 
     var body: some View {
         let text = model.textEntry ?? ""
-        let reading = TextReader.read(text, in: model.sheet)
-        let outcome = model.evaluator.evaluate(reading.atoms, in: model.sheet)
+        let reading = TextReader.read(model.typed.text, in: model.sheet)
+        let own = model.editor.selection, offers = TextReader.completion(of: text, in: model.sheet, without: own)?.lines ?? []
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                TextField("Rabatt: 5 % von Dielen", text: Binding(get: { text }, set: { model.textEntry = $0 }))
+                TextField(isFormula ? "Name oder Rechnung" : "Rabatt: 5 % von Dielen", text: Binding(get: { text }, set: { model.textEntry = $0 }))
                     .textFieldStyle(.plain).font(.title3).focused($focused).submitLabel(.done)
                     .autocorrectionDisabled()
                     .onSubmit { model.submitText(); if model.textEntry != nil { focused = true } }
                 Button("Schließen", systemImage: "xmark") { model.textEntry = nil }
                     .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
             }
+            if !offers.isEmpty { names(offers) }
             if reading.atoms.isEmpty {
-                ScrollView(.horizontal) {
+                if offers.isEmpty, isFormula, text.isEmpty { names(model.sheet.lines.filter { !$0.name.isEmpty && model.sheet.canLink($0.id, to: own) }) } else if offers.isEmpty { ScrollView(.horizontal) {
                     HStack {
                         ForEach(examples, id: \.self) { example in
                             Button(example) { model.textEntry = example }.buttonStyle(.bordered).buttonBorderShape(.capsule)
@@ -95,9 +96,11 @@ private struct TextEntryView: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                }
             } else {
+                let trial = trial, outcome = trial.outcome
                 HStack(alignment: .firstTextBaseline) {
-                    Text((reading.name.isEmpty ? "" : reading.name + ": ") + model.sheet.expressionText(reading.atoms))
+                    Text(trial.text)
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                     Spacer()
                     Text(outcome.error ?? outcome.text).font(.system(.headline, design: .rounded))
@@ -109,6 +112,31 @@ private struct TextEntryView: View {
         .padding(6)
         .onAppear { focused = true }
         .onExitCommandIfAvailable { model.textEntry = nil }
+    }
+
+    /// Whether there is a calculation the text can go into.
+    private var isFormula: Bool { !model.editor.line.atoms.isEmpty }
+
+    private func names(_ lines: [Line]) -> some View {
+        ScrollView(.horizontal) {
+            HStack {
+                ForEach(lines) { line in
+                    Button { model.complete(with: line) } label: { HStack(spacing: 6) { SourceDot(line: line); Text(line.name) } }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(line.color)
+                        .foregroundStyle(Color.primary)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    /// The line as it would be, so it is clear whether the text goes into the formula or below it.
+    private var trial: (text: String, outcome: Outcome) {
+        var editor = model.editor
+        let typed = model.typed
+        editor.enter(typed.text, choosing: typed.choices)
+        let line = editor.line, name = line.name.isEmpty ? "" : line.name + ": "
+        return (name + editor.sheet.expressionText(line.atoms), Evaluator(editor.sheet).evaluate(line.atoms, in: editor.sheet))
     }
 
     private var examples: [String] {

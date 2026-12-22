@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// Sizes of the sheet. With a pointer the column can be as fine as other Mac lists; fingers need more room.
-enum PaperSize {
+nonisolated enum PaperSize {
     #if targetEnvironment(macCatalyst)
     static let column = 320.0, side = 12.0, above = 4.0, spacing = 0.0
     static let expression = Font.system(size: 12, design: .rounded), result = Font.system(size: 13, weight: .semibold, design: .rounded)

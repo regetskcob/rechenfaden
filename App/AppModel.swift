@@ -23,12 +23,21 @@ final class AppModel {
     /// The keypad can be folded away while looking at the canvas on a small screen.
     var padOpen = true
     var secondLayer = false
-    var textEntry: String?
+    var textEntry: String? { didSet { choices = choices.filter { $0.counts(in: textEntry ?? "", sheet) } } }
+    /// Lines picked from the suggestions. Their names may exist more than once.
+    private var choices: [TextReader.Choice] = []
     var isNaming = false
     var isRetitling = false
     var isSuggesting = false
     /// Stays due until it was closed once, also when the app is quit in between.
-    var welcome: Welcome? { didSet { if welcome == nil { UserDefaults.standard.removeObject(forKey: Self.welcomeKey) } } }
+    var welcome: Welcome? {
+        didSet {
+            guard welcome == nil, oldValue != nil else { return }
+            UserDefaults.standard.removeObject(forKey: Self.welcomeKey)
+            // Without a file the next start would count as the first one again.
+            saveSoon()
+        }
+    }
     private static let welcomeKey = "welcomeIsDue"
     /// During the introduction the keypad waits until it is needed, so the results stay in view.
     var padRests = false
@@ -94,8 +103,8 @@ final class AppModel {
     /// `wide` when paper and canvas are both in view.
     func pointOut(wide: Bool) {
         if tour?.step == .pullThread {
-            if !wide { view = .canvas; padOpen = false }
-            canvasZoom.showAll()
+            if !wide, view == .canvas { padOpen = false }
+            if wide || view == .canvas { canvasZoom.showAll() }
         } else if !wide { view = .paper }
         tourPointer += 1
     }
@@ -127,6 +136,10 @@ final class AppModel {
         if let same = unchanged(example) { open(same.id) } else { adopt(example) }
     }
 
+    /// The examples that are not in the list already.
+    var furtherExamples: [Sheet] { Self.gallery.filter { unchanged($0) == nil } }
+    private static let gallery = Sheet.gallery()
+
     private func unchanged(_ example: Sheet) -> Sheet? {
         // `adopt` ends a sheet with an empty line.
         var adopted = example
@@ -142,7 +155,7 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled, tour?.step == step, tour?.sheet == sheet.id else { return }
             withAnimation(.snappy) { tour = TourState(sheet: current.sheet, step: step.next, start: sheet) }
-            if step.next != .pullThread { tourPointer += 1 }
+            tourPointer += 1
             // It may have been done already.
             advanceTour()
         }
@@ -259,12 +272,33 @@ final class AppModel {
 
     func openText(_ start: String = "") { closeKnob(); padOpen = true; textEntry = start }
 
+    /// What Return takes from the text field. A name that is only begun is finished where the calculation waits for a value.
+    var typed: (text: String, choices: [TextReader.Choice]) {
+        let text = textEntry ?? ""
+        guard let offer = TextReader.completion(of: text, in: sheet, without: editor.selection), offer.waits, let first = offer.lines.first else { return (text, choices) }
+        return finished(with: first, from: offer.start)
+    }
+
+    private func finished(with line: Line, from start: String.Index?) -> (text: String, choices: [TextReader.Choice]) {
+        let text = textEntry ?? "", before = String(text[..<(start ?? text.endIndex)])
+        return (before + line.spokenName + " ", choices + [TextReader.Choice(line, after: before, in: sheet)])
+    }
+
     func submitText() {
-        guard let text = textEntry else { return }
-        let reading = TextReader.read(text, in: sheet)
-        guard !reading.atoms.isEmpty else { return }
-        edit { $0.add(reading) }
+        let typed = typed
+        guard textEntry != nil, !TextReader.read(typed.text, in: sheet).atoms.isEmpty else { return }
+        edit { $0.enter(typed.text, choosing: typed.choices) }
         textEntry = nil
+    }
+
+    /// Finishes the name that is being typed. On its own it goes into the formula right away.
+    func complete(with line: Line) {
+        guard let text = textEntry else { return }
+        let start = TextReader.completion(of: text, in: sheet, without: editor.selection)?.start ?? text.endIndex
+        let next = finished(with: line, from: start)
+        choices = next.choices
+        textEntry = next.text
+        if text[..<start].allSatisfy(\.isWhitespace) { submitText() }
     }
 
     func paste(_ text: String) {

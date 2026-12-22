@@ -12,6 +12,7 @@ struct RootView: View {
     /// An upright iPad has no room for the sidebar next to paper and canvas.
     @State private var upright = false
     @State private var width = 0.0
+    @AppStorage("showsExamples") private var showsExamples = true
 
     var body: some View {
         @Bindable var model = model
@@ -36,6 +37,10 @@ struct RootView: View {
                 }
                 if !model.templates.isEmpty {
                     Section("Vorlagen") { ForEach(model.templates) { template($0) } }
+                }
+                let examples = model.furtherExamples
+                if !examples.isEmpty {
+                    Section("Beispiele", isExpanded: $showsExamples) { ForEach(examples) { example($0) } }
                 }
             }
             .safeAreaInset(edge: .bottom) { CloudStatus(status: model.cloud.status) }
@@ -118,6 +123,22 @@ struct RootView: View {
             Button("Umbenennen", systemImage: "character.cursor.ibeam") { model.open(sheet.id); model.isRetitling = true }
             Button("Löschen", systemImage: "trash", role: .destructive) { deleting = sheet }
         }
+    }
+
+    private func example(_ sheet: Sheet) -> some View {
+        Button {
+            // Read anew: a sheet that is opened twice must not end up with one identity.
+            if let fresh = Sheet.gallery().first(where: { $0.title == sheet.title }) { model.openExample(fresh); showDetail() }
+        } label: {
+            HStack {
+                Label(sheet.title, systemImage: "book").foregroundStyle(.primary)
+                Spacer()
+                Text("\(sheet.lines.count { !$0.atoms.isEmpty }) Werte").font(.subheadline).foregroundStyle(.secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .selectionDisabled()
     }
 
     private func showDetail() {
@@ -251,7 +272,8 @@ private extension SheetScreen {
         if let group = model.splittableGroup { SplitButton(heading: group) }
         Button("Rechnung beschreiben", systemImage: "sparkles") { model.isSuggesting = true }
         Button("Lasermessgerät", systemImage: "ruler") { model.isLaserOpen = true }
-        Button("Einführung und Beispiele", systemImage: "questionmark.circle") { model.welcome = .start }
+        Button("Beispiele", systemImage: "book") { model.welcome = .examples }
+        Button("Einführung", systemImage: "questionmark.circle") { model.welcome = .start }
         Divider()
         Button(model.sheet.isTemplate ? "Neues Blatt daraus" : "Blatt duplizieren", systemImage: "plus.square.on.square") { model.duplicateSheet(model.sheet.id) }
         if !model.sheet.isTemplate { Button("Als Vorlage sichern", systemImage: "doc.badge.plus") { model.saveTemplate(from: model.sheet.id) } }

@@ -30,23 +30,83 @@ public enum TextReader {
 
     private static let functions: [Atom] = [.roundDown, .round, .minimum, .maximum]
 
-    public static func read(_ text: String, in sheet: Sheet) -> Reading {
-        let known = sheet.lines.filter { !$0.name.isEmpty && !$0.atoms.isEmpty }
+    /// A line picked by hand. Several lines may have the same name, so it counts for one mention of it.
+    public struct Choice: Hashable, Sendable {
+        var name: String
+        var mention: Int
+        var line: UUID
+
+        /// `text` is what stands in front of the name.
+        public init(_ line: Line, after text: String, in sheet: Sheet) {
+            name = line.spokenName.lowercased()
+            mention = TextReader.mentions(of: name, in: text, sheet)
+            self.line = line.id
+        }
+
+        /// Whether the mention is still there after the text has changed.
+        public func counts(in text: String, _ sheet: Sheet) -> Bool { TextReader.mentions(of: name, in: text, sheet) > mention }
+    }
+
+    private static func mentions(of name: String, in text: String, _ sheet: Sheet) -> Int {
+        read(text, in: sheet).atoms.count { $0.referenced.flatMap(sheet.line)?.spokenName.lowercased() == name }
+    }
+
+    private static func named(in sheet: Sheet) -> [Line] { sheet.lines.filter { !$0.spokenName.isEmpty && !$0.atoms.isEmpty } }
+
+    /// Without a choice a name means the first line called that, and the line being edited only if there is no other.
+    public static func read(_ text: String, in sheet: Sheet, choosing choices: [Choice] = [], without own: UUID? = nil) -> Reading {
+        let named = named(in: sheet), known = named.filter { $0.id != own } + named.filter { $0.id == own }
         var name = "", rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        // "Mischung 1:3" is a name as a whole.
+        let whole = known.map(\.spokenName).filter { $0.contains { $0 == ":" || $0 == "=" } }.flatMap { rest.ranges(of: $0, options: .caseInsensitive) }
+        func separates(_ index: String.Index) -> Bool { !whole.contains { $0.contains(index) } }
         // A colon after a word names the line; after a number it divides.
-        if let split = rest.firstIndex(where: { $0 == ":" || $0 == "=" }), rest[..<split].contains(where: \.isLetter), !(rest.first?.isNumber ?? false),
+        if let split = rest.indices.first(where: { (rest[$0] == ":" || rest[$0] == "=") && separates($0) }), rest[..<split].contains(where: \.isLetter), !(rest.first?.isNumber ?? false),
            rest[split] == ":" || !isCalculation(rest[..<split], known: known) {
             name = rest[..<split].trimmingCharacters(in: .whitespaces)
             rest = rest[rest.index(after: split)...]
         }
         // Shared text carries its results: "Länge × Breite = 24 m²".
-        let sides = rest.split(separator: "=").filter { !$0.allSatisfy(\.isWhitespace) }
+        var sides: [Substring] = [], start = rest.startIndex
+        for index in rest.indices where rest[index] == "=" && separates(index) { sides.append(rest[start..<index]); start = rest.index(after: index) }
+        sides.append(rest[start...])
+        sides.removeAll { $0.allSatisfy(\.isWhitespace) }
         rest = sides.first ?? ""
         // "19 % auf Gesamt" means Gesamt + 19 %.
         if let match = rest.firstMatch(of: /^\s*([\d.,]+\s*(?:%|[Pp]rozent))\s+auf\s+(.+)$/) {
             rest = Substring(match.output.2 + " + " + match.output.1)
         }
-        return Reading(name: name, atoms: expression(rest, known: known, statesResult: sides.count > 1).atoms)
+        return Reading(name: name, atoms: expression(rest, known: known, choosing: choices, statesResult: sides.count > 1).atoms)
+    }
+
+    /// The operation a text starts with, to go on with a calculation: "mal Breite".
+    static func leadingOperation(_ text: String) -> Atom? {
+        let rest = text.drop(while: \.isWhitespace)
+        if let first = rest.first, let sign = signs[first] { return sign.isOperation ? sign : nil }
+        return words.first { $0.1.isOperation && prefix($0.0, of: rest) != nil }?.1
+    }
+
+    /// The name being typed at the end of a text, and the lines it could mean. `nil` while the end makes sense as it is.
+    /// `waits` tells whether the calculation needs a value there. Otherwise the word may as well be prose: "200 € für die Wand".
+    public static func completion(of text: String, in sheet: Sheet, without own: UUID? = nil) -> (start: String.Index, lines: [Line], waits: Bool)? {
+        let named = named(in: sheet)
+        let begin = text.lastIndex(of: ":").map { text.index(after: $0) } ?? text.startIndex, body = text[begin...]
+        let word = body.reversed().prefix(while: \.isLetter).reversed()
+        guard !word.isEmpty, expression(body, known: named).ignored.last == String(word) else { return nil }
+        // The longest end that fits: names have several words.
+        for start in body.indices where body[start].isLetter || body[start].isNumber {
+            guard start == body.startIndex || !(body[body.index(before: start)].isLetter || body[body.index(before: start)].isNumber) else { continue }
+            let typed = body[start...]
+            let hits = named.filter { $0.id != own && starts($0.spokenName, with: typed) } + named.filter { $0.id != own && !starts($0.spokenName, with: typed) && $0.name.split(separator: " ").contains { starts(String($0), with: typed) } }
+            guard !hits.isEmpty else { continue }
+            let before = expression(body[..<start], known: named)
+            return (start, hits, before.ignored.isEmpty && before.atoms.last?.expectsOperand ?? true)
+        }
+        return nil
+    }
+
+    private static func starts(_ name: String, with typed: Substring) -> Bool {
+        name.range(of: typed, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
     }
 
     /// Whether the text in front of an "=" already calculates with lines of the sheet, instead of naming a new one.
@@ -57,9 +117,10 @@ public enum TextReader {
 
     /// Reads a calculation. `ignored` lists the words that have no meaning in it.
     /// With `statesResult`, the result stood behind an "=", so a unit after a bracket or a name is part of the calculation.
-    static func expression(_ text: Substring, known: [Line], statesResult: Bool = false) -> (atoms: [Atom], ignored: [String]) {
-        var rest = text, ignored: [String] = []
-        let known = known.sorted { $0.name.count > $1.name.count }
+    static func expression(_ text: Substring, known: [Line], choosing choices: [Choice] = [], statesResult: Bool = false) -> (atoms: [Atom], ignored: [String]) {
+        var rest = text, ignored: [String] = [], mentions: [String: Int] = [:]
+        // Longer names first, otherwise in the given order.
+        let known = known.enumerated().sorted { ($1.element.spokenName.count, $0.offset) < ($0.element.spokenName.count, $1.offset) }.map(\.element)
         var atoms: [Atom] = []
         func operand(_ new: [Atom]) {
             if let last = atoms.last, !last.expectsOperand { atoms.append(.operation(.add)) }
@@ -69,8 +130,11 @@ public enum TextReader {
         while true {
             rest = rest.drop(while: \.isWhitespace)
             guard let first = rest.first else { break }
-            if let (line, tail) = known.lazy.compactMap({ line in prefix(line.name, of: rest).map { (line, $0) } }).first {
-                operand([.reference(line.id)]); rest = tail; continue
+            if let (line, tail) = known.lazy.compactMap({ line in prefix(line.spokenName, of: rest).map { (line, $0) } }).first {
+                let name = line.spokenName.lowercased(), mention = mentions[name, default: 0]
+                mentions[name] = mention + 1
+                let chosen = choices.last { $0.name == name && $0.mention == mention }?.line
+                operand([.reference(known.first { $0.id == chosen }?.id ?? line.id)]); rest = tail; continue
             }
             if first.isASCII, first.isNumber {
                 let raw = rest.prefix { ($0.isASCII && $0.isNumber) || $0 == "." || $0 == "," }
@@ -137,5 +201,18 @@ public enum TextReader {
         var seen = false
         text = String(text.filter { if $0 != "," { return true }; defer { seen = true }; return !seen })
         return Atom.digits(text)
+    }
+}
+
+public extension Line {
+    /// The name as it is typed. Keyboards like to leave a space at the end.
+    var spokenName: String { name.trimmingCharacters(in: .whitespaces) }
+}
+
+private extension Substring {
+    func ranges(of word: String, options: String.CompareOptions) -> [Range<Index>] {
+        var found: [Range<Index>] = [], from = startIndex
+        while let range = range(of: word, options: options, range: from..<endIndex) { found.append(range); from = range.upperBound }
+        return found
     }
 }

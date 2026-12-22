@@ -217,6 +217,108 @@ private extension SheetEditor {
         #expect(e.result("Gesamt") == "1.816,80 €")
     }
 
+    @Test func typingNamesIntoAFormula() {
+        func enter(_ text: String, into name: String = "Gesamt", at cursor: Int = .max) -> SheetEditor {
+            var e = SheetEditor(Tour.sheet())
+            e.select(e.id(name)); e.moveCursor(to: cursor); e.enter(text)
+            return e
+        }
+        func formula(_ e: SheetEditor) -> String { e.sheet.expressionText(e.line.atoms) }
+        #expect(formula(enter("Zubehör")) == "Farbe + Zubehör")
+        #expect(enter("zubehör").result("Gesamt") == "144,70 €")
+        #expect(formula(enter("+ Zubehör")) == "Farbe + Zubehör")
+        #expect(formula(enter("mal Anstriche")) == "Farbe × Anstriche")
+        #expect(formula(enter("- Zubehör")) == "Farbe − Zubehör")
+        #expect(formula(enter("Zubehör", at: 0)) == "Zubehör + Farbe")
+        // A number stays whole.
+        #expect(formula(enter("Farbe", into: "Zubehör", at: 1)) == "25 € + Farbe")
+        // An operation goes on with what is there, also with the cursor in front of it.
+        #expect(formula(enter("mal Anstriche", at: 0)) == "Farbe × Anstriche")
+        // It also replaces an operation that waits for its value.
+        var waiting = SheetEditor(Tour.sheet())
+        waiting.select(waiting.id("Gesamt")); waiting.insert(.operation(.multiply)); waiting.enter("+ Zubehör")
+        #expect(formula(waiting) == "Farbe + Zubehör")
+        // Named text, whole calculations and circles get a line of their own.
+        for text in ["Rabatt: 5 % von Farbe", "3 mal 4", "Gesamt", "Länge mal Breite", "19 % auf Farbe"] {
+            let e = enter(text)
+            #expect(e.sheet.lines.count == 12)
+            #expect(e.sheet.lines[10].atoms.count == 1)
+        }
+    }
+
+    @Test func namesThatExistTwice() {
+        var e = SheetEditor(Tour.sheet())
+        let first = e.id("Breite"), second = e.id("Höhe")
+        e.rename(second, to: "Breite")
+        func choice(_ id: UUID, after text: String) -> TextReader.Choice { .init(e.sheet.line(id)!, after: text, in: e.sheet) }
+        var one = e
+        one.select(e.id("Länge")); one.enter("Breite", choosing: [choice(second, after: "")])
+        #expect(one.line.references == [second])
+        // Each mention has a choice of its own.
+        var both = e
+        both.select(e.id("Länge")); both.enter("+ Breite + Breite", choosing: [choice(first, after: "+ "), choice(second, after: "+ Breite + ")])
+        #expect(both.line.references == [first, second])
+        // Without a choice it is the first one, but never the line itself.
+        e.select(first); e.enter("Breite")
+        #expect(e.line.references == [second])
+        #expect(e.selection == first)
+        #expect(!choice(second, after: "").counts(in: "Brei", e.sheet))
+    }
+
+    @Test func unusualNames() {
+        for name in ["Zubehör ", "Mischung 1:3", "a = b"] {
+            var e = SheetEditor(Tour.sheet())
+            let extra = e.id("Zubehör")
+            e.rename(extra, to: name)
+            e.select(e.id("Gesamt")); e.enter("+ " + name + " ")
+            #expect(e.line.references.contains(extra), "\(name)")
+            #expect(e.sheet.lines.count == 11)
+        }
+    }
+
+    @Test func completingNames() {
+        let sheet = Tour.sheet()
+        func names(_ text: String) -> [String]? { TextReader.completion(of: text, in: sheet)?.lines.map(\.name) }
+        #expect(names("zub") == ["Zubehör"])
+        #expect(names("Farbe + zubeho") == ["Zubehör"])
+        #expect(names("Preis je E") == ["Preis je Eimer"])
+        #expect(names("Rabatt: 5 % von Far") == ["Farbe"])
+        #expect(names("Eim") == ["Eimer", "Fläche je Eimer", "Preis je Eimer"])
+        #expect(TextReader.completion(of: "+ Zub", in: sheet)?.waits == true)
+        #expect(TextReader.completion(of: "Rabatt: 5 % von Far", in: sheet)?.waits == true)
+        // Prose, not a value.
+        #expect(TextReader.completion(of: "200 € für die Wand", in: sheet)?.waits == false)
+        #expect(names("Zubehör") == nil)
+        #expect(names("3 m") == nil)
+        #expect(names("Quark") == nil)
+        #expect(names("") == nil)
+    }
+
+    @Test func droppingARow() {
+        #expect(RowDrop.at(5, height: 66, links: true) == .before)
+        #expect(RowDrop.at(33, height: 66, links: true) == .onto)
+        #expect(RowDrop.at(60, height: 66, links: true) == .after)
+        #expect(RowDrop.at(30, height: 66, links: false) == .before)
+        #expect(RowDrop.at(36, height: 66, links: false) == .after)
+        #expect(RowDrop.at(5, height: 66, links: true, sorts: false) == .onto)
+        #expect(RowDrop.at(5, height: 66, links: false, sorts: false) == nil)
+
+        var e = SheetEditor(Tour.sheet())
+        #expect(e.sheet.canLink(e.id("Zubehör"), to: e.id("Gesamt")))
+        #expect(!e.sheet.canLink(e.id("Gesamt"), to: e.id("Farbe")))
+        #expect(!e.sheet.canLink(e.id("Farbe"), to: e.id("Farbe")))
+        e.move(e.id("Zubehör"), .before, e.id("Länge"))
+        #expect(e.sheet.lines[0].name == "Zubehör")
+        e.move(e.id("Zubehör"), .after, e.id("Breite"))
+        #expect(e.sheet.lines.prefix(3).map(\.name) == ["Länge", "Breite", "Zubehör"])
+        // A pinned total stays last.
+        e.togglePin()
+        e.move(e.id("Länge"), .after, e.id("Farbe"))
+        e.move(e.id("Breite"), .before, e.id("Gesamt"))
+        e.move(e.id("Gesamt"), .before, e.id("Höhe"))
+        #expect(e.sheet.lines.suffix(3).map(\.name) == ["Länge", "Breite", "Gesamt"])
+    }
+
     @Test func cursorSurvivesEverything() {
         var e = terrace()
         e.moveCursor(to: 99); e.backspace(); e.backspace(); e.clear()

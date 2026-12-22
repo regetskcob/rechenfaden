@@ -16,7 +16,7 @@ settings:
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "4"
+    CURRENT_PROJECT_VERSION: "5"
 targets:
   Rechenfaden:
     type: application
@@ -52,6 +52,11 @@ targets:
         # Trackpad pinches reach the canvas
         UIApplicationSupportsIndirectInputEvents: true
         UILaunchScreen: {}
+        # A line on its way to another place in the list
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: de.kalkar-it.rechenfaden.line
+            UTTypeDescription: Zeile einer Rechnung
+            UTTypeConformsTo: [public.data]
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
