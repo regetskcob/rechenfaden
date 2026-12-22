@@ -54,12 +54,26 @@ public struct Import: Codable, Hashable, Identifiable, Sendable {
 extension Sheet {
     /// What the sheet comes to: the pinned line, otherwise the last amount of money, otherwise the last result.
     /// A line that cannot be calculated counts as well. Skipping it would pass off another amount as the total.
+    /// Below an amount it has to deal with money itself, or any unfinished note would take the total away.
     public func total(_ evaluator: Evaluator? = nil) -> Line? {
         let evaluator = evaluator ?? Evaluator(self)
         if let pinnedLine { return pinnedLine }
-        let found = lines.lastIndex { evaluator.result($0.id).quantity?.unitText == "€" } ?? lines.lastIndex { evaluator.result($0.id).quantity != nil }
-        let failing = lines.lastIndex { evaluator.result($0.id).error != nil }
+        let amount = lines.lastIndex { evaluator.result($0.id).quantity?.unitText == "€" }
+        let found = amount ?? lines.lastIndex { evaluator.result($0.id).quantity != nil }
+        let failing = lines.lastIndex { evaluator.result($0.id).error != nil && (amount == nil || dealsWithMoney($0)) }
         return [found, failing].compactMap(\.self).max().map { lines[$0] }
+    }
+
+    /// Whether money goes into a line, directly or through the lines it uses.
+    private func dealsWithMoney(_ line: Line) -> Bool {
+        var seen: Set<UUID> = [line.id], queue = [line]
+        while let next = queue.popLast() {
+            if next.atoms.contains(where: { if case .unit(let unit) = $0 { unit.hasPrefix("€") } else { false } }) { return true }
+            // Without a value nobody knows what the other sheet would have brought in.
+            if next.imports.compactMap(imported).contains(where: { $0.value == nil || $0.dimensions["€"] != nil }) { return true }
+            queue += next.references.filter { seen.insert($0).inserted }.compactMap { self.line($0) }
+        }
+        return false
     }
 
     /// Imports the calculation really uses.

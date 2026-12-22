@@ -1200,6 +1200,14 @@ private extension SheetEditor {
         #expect(Evaluator(ready).result(ready.lines[0].id).error == "Quelle prüfen")
     }
 
+    @Test(arguments: [
+        ("Gesamt: 45 €\nRest: 5 m² + 2 m", "Gesamt"), ("Preis: 45 €\nGesamt: Preis + 3 m", "Gesamt"), ("Preis: 45 €\nZwei: Preis + 3 m\nGesamt: Zwei × 2", "Gesamt"),
+        ("Länge: 3 m\nGesamt: Länge + 2 kg", "Gesamt"), ("Kaputt: 5 € + 3 m\nGesamt: 45 €", "Gesamt"),
+    ])
+    func totalIgnoresFailingNotes(_ text: String, _ name: String) {
+        #expect(Sheet(title: "", text: text).total()?.name == name)
+    }
+
     @Test func overviewKeepsFailingGroups() {
         let sheet = Sheet(title: "", text: "# Dach\nDachkosten: 5 € + 3 m\n# Keller\nKellerkosten: 7 €\n# Maße\nBreite: 3 m")
         #expect(sheet.overview(Evaluator(sheet)).map(\.heading.name) == ["Dach", "Keller"])
