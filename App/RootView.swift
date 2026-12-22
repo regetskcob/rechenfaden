@@ -58,6 +58,7 @@ struct RootView: View {
         .onChange(of: upright, initial: true) { sidebar = upright ? .detailOnly : .all }
         #endif
         .sheet(isPresented: $model.isSuggesting) { SuggestView { showDetail() } }
+        .sheet(item: $model.welcome) { WelcomeView($0) { showDetail() } }
         .sheet(item: $model.sharing) { ShareView(sheet: $0) }
         .sheet(isPresented: $model.isPickingSource) { SourcePicker() }
         .sheet(isPresented: $model.isLaserOpen) { LaserView() }
@@ -250,6 +251,7 @@ private extension SheetScreen {
         if let group = model.splittableGroup { SplitButton(heading: group) }
         Button("Rechnung beschreiben", systemImage: "sparkles") { model.isSuggesting = true }
         Button("Lasermessgerät", systemImage: "ruler") { model.isLaserOpen = true }
+        Button("Einführung und Beispiele", systemImage: "questionmark.circle") { model.welcome = .start }
         Divider()
         Button(model.sheet.isTemplate ? "Neues Blatt daraus" : "Blatt duplizieren", systemImage: "plus.square.on.square") { model.duplicateSheet(model.sheet.id) }
         if !model.sheet.isTemplate { Button("Als Vorlage sichern", systemImage: "doc.badge.plus") { model.saveTemplate(from: model.sheet.id) } }

@@ -1051,6 +1051,7 @@ private extension SheetEditor {
         e.appendLine(); e.type(.digit("5"))
         #expect(Tour.addNumber.isDone(from: start, now: e))
         #expect(Tour.addNumber.next == nil)
+        #expect(Tour.allCases.filter(\.needsKeys) == [.addNumber])
     }
 
     @Test func allExamplesCalculate() {

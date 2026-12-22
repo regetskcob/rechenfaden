@@ -21,7 +21,7 @@ struct RechenfadenApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Neues Blatt") { model.addSheet() }.keyboardShortcut("n")
-                Menu("Beispiel öffnen") { ForEach(Sheet.gallery()) { sheet in Button(sheet.title) { model.adopt(sheet) } } }
+                Menu("Beispiel öffnen") { ForEach(Sheet.gallery()) { sheet in Button(sheet.title) { model.openExample(sheet) } } }
                 Button("Rechnung beschreiben …") { model.isSuggesting = true }.keyboardShortcut("b", modifiers: [.command, .shift])
                 Button("Blatt umbenennen …") { model.isRetitling = true }
                 Button("Blatt duplizieren") { model.duplicateSheet(model.sheet.id) }.keyboardShortcut("d", modifiers: [.command, .shift])
@@ -32,6 +32,9 @@ struct RechenfadenApp: App {
             CommandGroup(replacing: .undoRedo) {
                 Button("Widerrufen") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
                 Button("Wiederholen") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
+            }
+            CommandGroup(replacing: .help) {
+                Button("Einführung und Beispiele") { model.welcome = .start }
             }
             CommandMenu("Rechnung") {
                 Button("Neue Zahl") { model.edit { $0.appendLine() } }.keyboardShortcut("n", modifiers: [.command, .shift])

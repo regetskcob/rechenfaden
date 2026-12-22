@@ -82,7 +82,7 @@ extension Sheet {
     public func linksLike(_ other: Sheet) -> Bool { links == other.links }
 
     /// Reads the same, even if it was created separately.
-    func reads(like other: Sheet) -> Bool {
+    public func reads(like other: Sheet) -> Bool {
         title == other.title && isTemplate == other.isTemplate && lines.count == other.lines.count && zip(lines, other.lines).allSatisfy {
             $0.name == $1.name && expressionText($0.atoms) == other.expressionText($1.atoms)
         }

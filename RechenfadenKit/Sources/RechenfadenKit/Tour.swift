@@ -50,5 +50,8 @@ public enum Tour: Int, CaseIterable, Sendable {
         return name.isEmpty ? sheet.lines.last?.id : sheet.lines.first { $0.name == name }?.id
     }
 
+    /// Whether something has to be typed. Until then the keypad would only cover the results.
+    public var needsKeys: Bool { self == .addNumber }
+
     public var next: Tour? { Tour(rawValue: rawValue + 1) }
 }

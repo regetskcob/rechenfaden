@@ -27,6 +27,11 @@ final class AppModel {
     var isNaming = false
     var isRetitling = false
     var isSuggesting = false
+    /// Stays due until it was closed once, also when the app is quit in between.
+    var welcome: Welcome? { didSet { if welcome == nil { UserDefaults.standard.removeObject(forKey: Self.welcomeKey) } } }
+    private static let welcomeKey = "welcomeIsDue"
+    /// During the introduction the keypad waits until it is needed, so the results stay in view.
+    var padRests = false
     var isLaserOpen = false
     /// The sheet that is about to leave the app.
     var sharing: Sheet?
@@ -65,7 +70,8 @@ final class AppModel {
         evaluator = Evaluator(editor.sheet)
         view = UserDefaults.standard.string(forKey: "view").flatMap(SheetView.init) ?? .paper
         alert = problem
-        if loaded == nil, problem == nil { beginTour(on: sheets[0]) }
+        if loaded == nil, problem == nil { UserDefaults.standard.set(true, forKey: Self.welcomeKey) }
+        if UserDefaults.standard.bool(forKey: Self.welcomeKey) { welcome = .start }
         if canSave { cloud.start(for: self, fresh: loaded == nil) }
         laser.onReading = { [weak self] reading in self?.edit { $0.measure(reading) } }
     }
@@ -74,7 +80,7 @@ final class AppModel {
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
     /// A hardware keyboard drives the calculator unless a text field needs it.
-    var catchesKeys: Bool { !isNaming && !isRetitling && !isSuggesting && !isLaserOpen && sharing == nil && !isPickingSource && textEntry == nil && alert == nil }
+    var catchesKeys: Bool { !isNaming && !isRetitling && !isSuggesting && welcome == nil && !isLaserOpen && sharing == nil && !isPickingSource && textEntry == nil && alert == nil }
 
     // MARK: Introduction
 
@@ -98,6 +104,34 @@ final class AppModel {
         // The first step is about the first line.
         if let first = sheet.lines.first?.id { editor.select(first) }
         tour = TourState(sheet: sheet.id, step: .turnNumber, start: sheet)
+        padRests = true
+    }
+
+    var hidesPad: Bool { padRests && tour?.sheet == sheet.id && tour?.step?.needsKeys == false }
+
+    /// Uses the sheet that is there from the start, as long as nobody has changed it.
+    func startTour() {
+        view = .paper
+        // The sheet may be open already, with the wheel or text field of another line.
+        closeKnob()
+        textEntry = nil
+        guard let ready = unchanged(Tour.sheet()) else { adopt(Tour.sheet()); return }
+        open(ready.id)
+        beginTour(on: ready)
+        tourPointer += 1
+    }
+
+    /// Goes back to an example that is still unchanged instead of adding it twice.
+    func openExample(_ example: Sheet) {
+        guard !Tour.matches(example) else { startTour(); return }
+        if let same = unchanged(example) { open(same.id) } else { adopt(example) }
+    }
+
+    private func unchanged(_ example: Sheet) -> Sheet? {
+        // `adopt` ends a sheet with an empty line.
+        var adopted = example
+        adopted.lines.append(Line())
+        return sheets.first { !$0.isTemplate && ($0.reads(like: example) || $0.reads(like: adopted)) }
     }
 
     private func advanceTour() {

@@ -41,15 +41,7 @@ struct SuggestView: View {
                 if let draft { preview(draft) } else if working == nil {
                     Section("Beispiele") { ForEach(examples, id: \.self) { example in Button(example) { task = example }.foregroundStyle(.primary) } }
                     Section("Fertige Rechnungen") {
-                        ForEach(ready) { sheet in
-                            Button { model.adopt(sheet); dismiss(); adopted() } label: {
-                                HStack {
-                                    Text(sheet.title).foregroundStyle(.primary)
-                                    Spacer()
-                                    Text(sheet.title == ready[0].title ? "Einführung" : "\(sheet.lines.count { !$0.atoms.isEmpty }) Werte").foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                        ExampleRows(sheets: ready) { model.openExample($0); dismiss(); adopted() }
                     }
                 }
             }

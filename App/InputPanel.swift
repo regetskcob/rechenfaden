@@ -16,10 +16,10 @@ struct InputPanel: View {
             VStack(spacing: 8) {
                 if let notice = model.editor.notice { NoticeView(text: notice) }
                 if model.laser.isInUse { LaserBar() }
-                if foldable && !model.padOpen && model.knob == nil { folded } else {
+                if (model.hidesPad && model.textEntry == nil || foldable && !model.padOpen) && model.knob == nil { folded } else {
                     VStack(spacing: 12) {
                         if model.knob != nil { KnobView() }
-                        if model.textEntry != nil { TextEntryView() } else if !foldable || model.padOpen { Keypad(foldable: foldable) }
+                        if model.textEntry != nil { TextEntryView() } else if !model.hidesPad, !foldable || model.padOpen { Keypad(foldable: foldable) }
                     }
                     .padding(KeySize.padding)
                     .glassEffect(.regular, in: .rect(cornerRadius: KeySize.corner))
@@ -30,19 +30,22 @@ struct InputPanel: View {
             .padding(.bottom, 8)
             .animation(.snappy(duration: 0.25), value: model.knob == nil)
             .animation(.snappy(duration: 0.25), value: model.padOpen)
+            .animation(.snappy(duration: 0.25), value: model.hidesPad)
             .animation(.snappy(duration: 0.25), value: model.editor.notice)
             .animation(.snappy(duration: 0.25), value: model.laser.isInUse)
         }
     }
 
-    private var folded: some View {
-        Button { model.padOpen = true } label: {
-            Label("\(model.sheet.name(of: model.editor.selection)) bearbeiten", systemImage: "keyboard")
-                .lineLimit(1).frame(maxWidth: .infinity).padding(.vertical, 6)
-                .foregroundStyle(Color(uiColor: .systemBackground))
+    @ViewBuilder private var folded: some View {
+        let label = Label("\(model.sheet.name(of: model.editor.selection)) bearbeiten", systemImage: "keyboard")
+            .lineLimit(1).frame(maxWidth: .infinity).padding(.vertical, 6)
+        // Next to a hint of the introduction it must not look like the thing to do.
+        if model.hidesPad { Button(action: openPad) { label }.buttonStyle(.glass) } else {
+            Button(action: openPad) { label.foregroundStyle(Color(uiColor: .systemBackground)) }.buttonStyle(.glassProminent)
         }
-        .buttonStyle(.glassProminent)
     }
+
+    private func openPad() { model.padOpen = true; model.padRests = false }
 }
 
 private struct NoticeView: View {

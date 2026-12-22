@@ -269,7 +269,8 @@ private struct ChainView: View {
         .padding(.horizontal, 14).padding(.vertical, 9)
         .padding(.bottom, 4)
         .frame(width: L.cardWidth, alignment: .leading)
-        .frame(minHeight: 62, alignment: .top)
+        // Tall enough for the summary to keep a margin.
+        .frame(minHeight: 72, alignment: .leading)
         // From far away only name and result count. The card keeps its size, so nothing moves while zooming.
         .opacity(isFar ? 0 : 1).allowsHitTesting(!isFar)
         .overlay { if isFar { summary(line) } }
@@ -303,10 +304,11 @@ private struct ChainView: View {
 
     private func summary(_ line: Line) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(model.sheet.name(of: line.id)).font(.system(size: 21)).foregroundStyle(.secondary).lineLimit(height(line.id) > 100 ? 3 : 1).minimumScaleFactor(0.65)
-            Text(model.evaluator.repeatsInput(line, in: model.sheet) ? model.sheet.expressionText(line.atoms) : model.evaluator.text(line.id)).font(.system(size: 28, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(model.sheet.name(of: line.id)).font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(height(line.id) > 100 ? 3 : 1).minimumScaleFactor(0.65)
+            Text(model.evaluator.repeatsInput(line, in: model.sheet) ? model.sheet.expressionText(line.atoms) : model.evaluator.text(line.id)).font(.system(size: 25, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
         }
-        .padding(.horizontal, 10)
+        // The port reaches into the lower edge.
+        .padding(.horizontal, 15).padding(.top, 8).padding(.bottom, 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
