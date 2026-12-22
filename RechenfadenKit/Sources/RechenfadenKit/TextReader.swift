@@ -25,8 +25,10 @@ public enum TextReader {
         ("€/qm", "€/m²"), ("€/m³", "€/m³"), ("€/l", "€/l"), ("€/km", "€/km"), ("€/stk", "€/Stk"), ("€/stück", "€/Stk"), ("€/stunde", "€/h"), ("€/std", "€/h"), ("kubikmeter", "m³"), ("m³", "m³"), ("m3", "m³"),
         ("kilometer", "km"), ("km", "km"), ("liter", "l"), ("l", "l"), ("€/kg", "€/kg"), ("€/h", "€/h"), ("€/m", "€/m"), ("quadratmeter", "m²"), ("minuten", "min"), ("stunden", "h"),
         ("stunde", "h"), ("meter", "m"), ("stück", "Stk"), ("euro", "€"), ("kwh", "kWh"), ("stk", "Stk"), ("std", "h"),
-        ("min", "min"), ("m²", "m²"), ("m2", "m²"), ("qm", "m²"), ("kg", "kg"), ("cm", "cm"), ("mm", "mm"), ("millimeter", "mm"), ("zentimeter", "cm"), ("€", "€"), ("m", "m"), ("h", "h"),
+        ("min", "min"), ("m²", "m²"), ("m2", "m²"), ("qm", "m²"), ("kilogramm", "kg"), ("gramm", "g"), ("tonnen", "t"), ("kg", "kg"), ("cm", "cm"), ("mm", "mm"), ("millimeter", "mm"), ("zentimeter", "cm"), ("€", "€"), ("m", "m"), ("h", "h"), ("g", "g"), ("t", "t"),
     ]
+
+    private static let functions: [Atom] = [.roundDown, .round, .minimum, .maximum]
 
     public static func read(_ text: String, in sheet: Sheet) -> Reading {
         let known = sheet.lines.filter { !$0.name.isEmpty && !$0.atoms.isEmpty }
@@ -50,7 +52,7 @@ public enum TextReader {
     /// Whether the text in front of an "=" already calculates with lines of the sheet, instead of naming a new one.
     private static func isCalculation(_ text: Substring, known: [Line]) -> Bool {
         let (atoms, ignored) = expression(text, known: known)
-        return ignored.isEmpty && atoms.contains { $0.isOperation || $0 == .root || $0 == .roundUp || $0 == .squared }
+        return ignored.isEmpty && atoms.contains { $0.isOperation || $0 == .root || $0.isFunction || $0 == .squared }
     }
 
     /// Reads a calculation. `ignored` lists the words that have no meaning in it.
@@ -81,6 +83,10 @@ public enum TextReader {
             }
             if first == "(" { operand([.open]); rest.removeFirst(); continue }
             if let tail = prefix("aufrunden", of: rest) { operand([.roundUp]); rest = tail; continue }
+            // Without a bracket, "3 Runden" and "90 min" are no functions.
+            if let (atom, tail) = functions.lazy.compactMap({ atom in prefix(atom.functionName ?? "", of: rest).map { (atom, $0) } }).first,
+               tail.first(where: { !$0.isWhitespace }) == "(" { operand([atom]); rest = tail; continue }
+            if first == ";" { if atoms.contains(.open), atoms.last?.expectsOperand == false { atoms.append(.separator) }; rest.removeFirst(); continue }
             if first == "√" { operand([.root]); rest.removeFirst(); continue }
             if first == ")" { if atoms.contains(.open) { atoms.append(.close) }; rest.removeFirst(); continue }
             // "3x4" without spaces

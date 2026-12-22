@@ -17,7 +17,7 @@ struct RootView: View {
         @Bindable var model = model
         NavigationSplitView(columnVisibility: $sidebar, preferredCompactColumn: $column) {
             List(selection: Binding(get: { model.sheet.id }, set: { if let id = $0 { model.open(id); showDetail() } })) {
-                ForEach(model.sheets) { sheet in
+                ForEach(model.sheets.filter { !$0.isTemplate }) { sheet in
                     row(sheet)
                         .tag(sheet.id)
                         #if !targetEnvironment(macCatalyst)
@@ -28,9 +28,14 @@ struct RootView: View {
                         .swipeActions { Button("Löschen", systemImage: "trash", role: .destructive) { deleting = sheet } }
                         .contextMenu {
                             Button("Umbenennen", systemImage: "pencil") { model.open(sheet.id); model.isRetitling = true }
-                            ShareLink("Teilen", item: sheet.plainText())
+                            Button("Duplizieren", systemImage: "plus.square.on.square") { model.duplicateSheet(sheet.id); showDetail() }
+                            Button("Als Vorlage sichern", systemImage: "doc.badge.plus") { model.saveTemplate(from: sheet.id) }
+                            Button("Teilen …", systemImage: "square.and.arrow.up") { model.sharing = sheet }
                             Button("Löschen", systemImage: "trash", role: .destructive) { deleting = sheet }
                         }
+                }
+                if !model.templates.isEmpty {
+                    Section("Vorlagen") { ForEach(model.templates) { template($0) } }
                 }
             }
             .safeAreaInset(edge: .bottom) { CloudStatus(status: model.cloud.status) }
@@ -53,6 +58,8 @@ struct RootView: View {
         .onChange(of: upright, initial: true) { sidebar = upright ? .detailOnly : .all }
         #endif
         .sheet(isPresented: $model.isSuggesting) { SuggestView { showDetail() } }
+        .sheet(item: $model.sharing) { ShareView(sheet: $0) }
+        .sheet(isPresented: $model.isPickingSource) { SourcePicker() }
         .sheet(isPresented: $model.isLaserOpen) { LaserView() }
         .task { model.laser.resume() }
         .confirmationDialog(
@@ -60,7 +67,10 @@ struct RootView: View {
             titleVisibility: .visible, presenting: deleting
         ) { sheet in
             Button("Löschen", role: .destructive) { model.deleteSheet(sheet.id) }
-        } message: { _ in Text("Das lässt sich nicht widerrufen.") }
+        } message: { sheet in
+            let users = Workbook.users(of: sheet.id, in: model.sheets)
+            Text("Das lässt sich nicht widerrufen." + (users.isEmpty ? "" : " \(users.formatted(.list(type: .and).locale(NumberText.locale))) \(users.count > 1 ? "rechnen" : "rechnet") damit und \(users.count > 1 ? "behalten" : "behält") den letzten Wert."))
+        }
         .alert(
             model.joining.map { "\(model.sheet.name(of: $0.source)) und \(model.sheet.name(of: $0.target)) sind gleich groß" } ?? "",
             isPresented: Binding(get: { model.joining != nil }, set: { if !$0 { model.joining = nil } }), presenting: model.joining
@@ -87,6 +97,28 @@ struct RootView: View {
         #endif
     }
 
+    /// Starts a new sheet. A button instead of a selectable row, so walking through the list with arrow keys creates nothing.
+    private func template(_ sheet: Sheet) -> some View {
+        Button { model.duplicateSheet(sheet.id); showDetail() } label: {
+            HStack {
+                Label(sheet.title, systemImage: "doc.on.doc").foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "plus.circle.fill").foregroundStyle(.tint)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .selectionDisabled()
+        .accessibilityHint("Neues Blatt aus dieser Vorlage")
+        .swipeActions { Button("Löschen", systemImage: "trash", role: .destructive) { deleting = sheet } }
+        .contextMenu {
+            Button("Neues Blatt daraus", systemImage: "plus") { model.duplicateSheet(sheet.id); showDetail() }
+            Button("Vorlage bearbeiten", systemImage: "pencil") { model.open(sheet.id); showDetail() }
+            Button("Umbenennen", systemImage: "character.cursor.ibeam") { model.open(sheet.id); model.isRetitling = true }
+            Button("Löschen", systemImage: "trash", role: .destructive) { deleting = sheet }
+        }
+    }
+
     private func showDetail() {
         column = .detail
         if upright { withAnimation { sidebar = .detailOnly } }
@@ -94,10 +126,10 @@ struct RootView: View {
 
     private func row(_ sheet: Sheet) -> some View {
         let evaluator = Evaluator(sheet)
-        let last = sheet.lines.last { evaluator.result($0.id).quantity?.unitText == "€" } ?? sheet.lines.last { evaluator.result($0.id).quantity != nil }
+        let last = sheet.total(evaluator)
         return VStack(alignment: .leading, spacing: 2) {
             Text(sheet.title)
-            Text(last.map { "\(sheet.name(of: $0.id)) \(evaluator.result($0.id).text)" } ?? "Leer")
+            Text(last.map { "\(sheet.name(of: $0.id)) \(evaluator.text($0.id))" } ?? "Leer")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
@@ -112,6 +144,8 @@ struct SheetScreen: View {
     @State private var width = 0.0
     @State private var title = ""
 
+    /// Changes to a template should not happen unnoticed.
+    private var heading: String { model.sheet.isTemplate ? "\(model.sheet.title) (Vorlage)" : model.sheet.title }
     private var wide: Bool { width >= 760 }
     private let margin = 12.0
 
@@ -140,7 +174,7 @@ struct SheetScreen: View {
         .background { KeyCatcher(model: model, active: model.catchesKeys, requests: model.keyRequests) }
         .background { EdgeOnlyBackSwipe() }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .navigationTitle(model.sheet.title)
+        .navigationTitle(heading)
         .navigationBarTitleDisplayMode(.inline)
         // The title stays set, the window list and the back button use it.
         .toolbar(removing: wide ? .title : nil)
@@ -150,7 +184,7 @@ struct SheetScreen: View {
                 // Right above the paper instead of in the middle of the canvas.
                 ToolbarItem(placement: .topBarLeading) {
                     Button { model.isRetitling = true } label: {
-                        Text(model.sheet.title).font(.headline).lineLimit(1).truncationMode(.tail).frame(maxWidth: 220).padding(.horizontal, 6)
+                        Text(heading).font(.headline).lineLimit(1).truncationMode(.tail).frame(maxWidth: 220).padding(.horizontal, 6)
                     }
                     .help("Umbenennen").accessibilityHint("Umbenennen")
                 }
@@ -162,7 +196,7 @@ struct SheetScreen: View {
                         actions
                     } label: {
                         HStack(spacing: 5) {
-                            Text(model.sheet.title).font(.headline).lineLimit(1).minimumScaleFactor(0.85)
+                            Text(heading).font(.headline).lineLimit(1).minimumScaleFactor(0.85)
                             Image(systemName: "chevron.down.circle.fill").font(.footnote).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: max(100, width - 262))
@@ -210,11 +244,16 @@ private extension SheetScreen {
     @ViewBuilder var actions: some View {
         Button("Umbenennen", systemImage: "pencil") { model.isRetitling = true }
         Button("Neue Gruppe", systemImage: "rectangle.badge.plus") { model.addGroup() }
+        if let line = model.sheet.line(model.editor.selection) { UnitMenu(line: line) }
+        Button("Wert aus anderem Blatt …", systemImage: "arrow.up.forward.square") { model.isPickingSource = true }
         PinButton()
         if let group = model.splittableGroup { SplitButton(heading: group) }
         Button("Rechnung beschreiben", systemImage: "sparkles") { model.isSuggesting = true }
         Button("Lasermessgerät", systemImage: "ruler") { model.isLaserOpen = true }
-        ShareLink("Teilen", item: model.sheet.plainText())
+        Divider()
+        Button(model.sheet.isTemplate ? "Neues Blatt daraus" : "Blatt duplizieren", systemImage: "plus.square.on.square") { model.duplicateSheet(model.sheet.id) }
+        if !model.sheet.isTemplate { Button("Als Vorlage sichern", systemImage: "doc.badge.plus") { model.saveTemplate(from: model.sheet.id) } }
+        Button("Teilen …", systemImage: "square.and.arrow.up") { model.sharing = model.sheet }
     }
 }
 

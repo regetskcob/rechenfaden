@@ -9,7 +9,7 @@ public struct FormulaPart: Hashable, Sendable, Identifiable {
     public var range: Range<Int>
     /// Only for brackets. Each inner array stays on one row if it can: an operator with what follows, a unit with its number.
     public var content: [[FormulaPart]]?
-    /// The bracket belongs to "aufrunden" in front of it.
+    /// The bracket belongs to the function in front of it.
     public var isFunction = false
     /// Where a cursor in front of the closing bracket sits.
     public var contentEnd = 0
@@ -28,7 +28,7 @@ public struct FormulaPart: Hashable, Sendable, Identifiable {
             let atom = atoms[index], start = index
             if nested, atom == .close { return result }
             var part = FormulaPart(range: start..<(start + 1))
-            let isFunction = atom == .roundUp && start + 1 < atoms.count && atoms[start + 1] == .open
+            let isFunction = atom.isFunction && start + 1 < atoms.count && atoms[start + 1] == .open
             if atom == .open || isFunction {
                 index += isFunction ? 2 : 1
                 part.isFunction = isFunction
@@ -41,9 +41,9 @@ public struct FormulaPart: Hashable, Sendable, Identifiable {
                 if atom.isDigit { part.range = SheetEditor.number(in: atoms, at: start) }
                 index = part.range.upperBound
             }
-            let trails = atom == .close || atom.isUnit || atom == .percent || atom == .squared
+            let trails = atom == .close || atom.isUnit || atom == .percent || atom == .squared || atom == .separator
             if joins || trails, !result.isEmpty { result[result.count - 1].append(part) } else { result.append([part]) }
-            joins = part.content == nil && atom.expectsOperand
+            joins = part.content == nil && atom.expectsOperand && atom != .separator
         }
         return result
     }

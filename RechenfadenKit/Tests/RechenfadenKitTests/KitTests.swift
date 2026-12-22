@@ -456,6 +456,8 @@ private extension SheetEditor {
             case .row(let items): items.map(text).joined()
             case .fraction(let a, let b): "{\(text(a)) | \(text(b))}"
             case .ceiling(let a): "⌈\(text(a))⌉"
+            case .floor(let a): "⌊\(text(a))⌋"
+            case .call(let name, let values): "\(name)(\(values.map(text).joined(separator: "; ")))"
             case .root(let a): "√[\(text(a))]"
             case .brackets(let a): "(\(text(a)))"
             case .square(let a): "\(text(a))²"
@@ -642,10 +644,11 @@ private extension SheetEditor {
     @Test func atomsKeepTheirStoredForm() throws {
         let id = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let atoms: [Atom] = [.digit("1"), .operation(.add), .operation(.subtract), .operation(.multiply), .operation(.divide),
-                             .reference(id), .unit("m"), .percent, .squared, .root, .roundUp, .open, .close]
+                             .reference(id), .unit("m"), .percent, .squared, .root, .roundUp, .open, .close,
+                             .roundDown, .round, .minimum, .maximum, .separator, .external(id)]
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        #expect(String(decoding: try encoder.encode(atoms), as: UTF8.self) == #"[{"digit":{"_0":"1"}},{"operation":{"_0":"+"}},{"operation":{"_0":"−"}},{"operation":{"_0":"×"}},{"operation":{"_0":"÷"}},{"reference":{"_0":"\#(id)"}},{"unit":{"_0":"m"}},{"percent":{}},{"squared":{}},{"root":{}},{"roundUp":{}},{"open":{}},{"close":{}}]"#)
+        #expect(String(decoding: try encoder.encode(atoms), as: UTF8.self) == #"[{"digit":{"_0":"1"}},{"operation":{"_0":"+"}},{"operation":{"_0":"−"}},{"operation":{"_0":"×"}},{"operation":{"_0":"÷"}},{"reference":{"_0":"\#(id)"}},{"unit":{"_0":"m"}},{"percent":{}},{"squared":{}},{"root":{}},{"roundUp":{}},{"open":{}},{"close":{}},{"roundDown":{}},{"round":{}},{"minimum":{}},{"maximum":{}},{"separator":{}},{"external":{"_0":"\#(id)"}}]"#)
     }
 
     @Test func brokenFileIsKept() throws {
@@ -1145,5 +1148,221 @@ private extension SheetEditor {
     @Test func endlessNumberHasNoKnob() {
         let line = Line(atoms: Atom.digits(String(repeating: "9", count: 400)))
         #expect(SheetEditor(Sheet(title: "", lines: [line])).knob(line: line.id, at: 0) == nil)
+    }
+}
+
+@Suite struct RoundingAndUnits {
+    @Test(arguments: [("39,9 €/Stk", "39,90 €/Stk"), ("52 €/m²", "52 €/m²"), ("0,3123 €/kWh", "0,3123 €/kWh"), ("0,3 €/kWh", "0,30 €/kWh"), ("33 € / 2 m²", "16,50 €/m²")])
+    func pricesLookLikeAmounts(_ input: String, _ expected: String) {
+        let sheet = Sheet(title: "", lines: [Line(atoms: TextReader.read(input, in: Sheet(title: "", lines: [])).atoms)])
+        #expect(Evaluator(sheet).text(sheet.lines[0].id) == expected)
+    }
+
+    @Test(arguments: [
+        ("abrunden(7 / 2)", "3"), ("runden(7 / 2)", "4"), ("runden(-2,5)", "−3"), ("runden(10 € / 3; 2)", "3,33 €"), ("aufrunden(10 / 3; 1)", "3,4"),
+        ("abrunden(1234; -2)", "1.200"), ("abrunden(0,3 / 0,1)", "3"), ("max(2; 3)", "3"), ("min(2; 3; 1)", "1"), ("max(4 m; 50 cm)", "4 m"),
+        ("max(2 Stk; 3)", "3 Stk"), ("max(2; 3) × 2", "6"), ("max(7)", "7"), ("max(1 m²; 3 €)", "m² und € passen nicht zusammen"),
+        ("runden(1; 2; 3)", "Zu viele Werte in der Klammer"), ("aufrunden(2,5)²", "9"), ("aufrunden(3,2) cm", "4"),
+        // Prose and the unit are no functions.
+        ("3 Runden mal 400 m", "1.200 m"), ("90 min", "1,5 h"), ("90 min + 1 h", "2,5 h"),
+        ("2 m³ / 40 l", "50"), ("10 l * 145 €/m³", "1,45 €"), ("1 m³ + 500 l", "1,5 m³"), ("500 l + 1 m³", "1.500 l"), ("4 * 40 l", "160 l"),
+        ("250 g * 4", "1 kg"), ("1 t + 5 kg", "1.005 kg"),
+    ])
+    func text(_ input: String, _ expected: String) {
+        let sheet = Sheet(title: "", lines: [Line()]), atoms = TextReader.read(input, in: sheet).atoms
+        let outcome = Evaluator(sheet).evaluate(atoms, in: sheet)
+        #expect((outcome.error ?? outcome.text) == expected)
+        #expect(TextReader.read(sheet.expressionText(atoms), in: sheet).atoms == atoms)
+    }
+
+    /// Rounding happens in the unit the user sees, not in metres, kilograms and hours.
+    @Test(arguments: [
+        ("runden(14,6 cm)", 0.15), ("abrunden(80 cm)", 0.8), ("runden(2 × 14,64 cm; 1)", 0.293), ("aufrunden(1,4 km)", 2000), ("runden(250,4 g)", 0.25),
+        ("runden(90,4 min)", 1.5), ("runden(14,6 cm + 1 m)", 1.15), ("aufrunden(120 cm × 90 cm)", 2), ("aufrunden(2,2 m)", 3), ("max(runden(14,6 cm); 1 cm)", 0.15),
+    ])
+    func roundsInTheTypedUnit(_ input: String, _ expected: Double) throws {
+        let sheet = Sheet(title: "", lines: [Line()])
+        let value = try #require(Evaluator(sheet).evaluate(TextReader.read(input, in: sheet).atoms, in: sheet).quantity?.value)
+        #expect(abs(value - expected) < 1e-9)
+    }
+
+    @Test func roundsSourcesInTheirUnit() throws {
+        var source = SheetEditor(Sheet(title: "Quelle", text: "Länge: 6,02 m\nAbstand: Länge ÷ 8\nGanz: runden(Abstand)\nBreite: 14,6 cm"))
+        source.setUnit("cm", of: source.id("Abstand"))
+        #expect(abs((Evaluator(source.sheet).result(source.id("Ganz")).quantity?.value ?? 0) - 0.75) < 1e-9)
+        // Also from another sheet.
+        var user = SheetEditor(Sheet(title: "Ziel"))
+        user.insert(.round); user.insert(.open)
+        user.use(source.sheet, line: source.id("Breite"))
+        let ready = try #require(Workbook.refreshed([source.sheet, user.sheet]).last)
+        #expect(abs((Evaluator(ready).result(ready.lines[0].id).quantity?.value ?? 0) - 0.15) < 1e-9)
+        #expect(try JSONDecoder().decode(Sheet.self, from: JSONEncoder().encode(ready)) == ready)
+    }
+
+    @Test(arguments: [("122729 €", "122.729,00", "€"), ("3826,49 €", "3.826,49", "€"), ("0 € - 5 €", "−5,00", "€"), ("85 €/m²", "85,00", "€/m²"), ("0,3123 €/kWh", "0,3123", "€/kWh"), ("11 m", "11", "m"), ("5 %", "5", "%"), ("27", "27", "")])
+    func paperHasColumns(_ input: String, _ number: String, _ unit: String) {
+        let sheet = Sheet(title: "", lines: [Line(atoms: TextReader.read(input, in: Sheet(title: "", lines: [])).atoms)])
+        let columns = Evaluator(sheet).columns(sheet.lines[0].id)
+        #expect(columns.number == number && columns.unit == unit)
+    }
+
+    @Test func overviewListsWhatGroupsComeTo() throws {
+        let house = try #require(Sheet.gallery().first { $0.title == "Einfamilienhaus" }), evaluator = Evaluator(house)
+        let groups = house.overview(evaluator)
+        #expect(groups.count > 1)
+        #expect(groups.allSatisfy { group in !group.results.isEmpty && group.results.allSatisfy { evaluator.result($0.id).quantity?.unitText == "€" } })
+        let plain = Sheet(title: "", text: "# Raum\nLänge: 4 m\nFläche: Länge × 3 m")
+        #expect(plain.overview(Evaluator(plain)).map { $0.results.map(\.name) } == [["Fläche"]])
+    }
+
+    @Test func aDoseKeepsItsUnit() {
+        #expect(Quantity(5, ["l": 1]).unitChoices == ["l", "m³"])
+        let sheet = Sheet(title: "", text: "Menge: 20 l\nBecken: 4 m³\nDosis: Menge ÷ Becken")
+        #expect(Evaluator(sheet).text(sheet.lines[2].id) == "5 l/m³")
+    }
+
+    @Test func resultShowsInTheChosenUnit() throws {
+        var e = SheetEditor(Sheet(title: "", text: "Länge: 6 m\nFelder: 8\nAbstand: Länge ÷ Felder\nDoppelt: Abstand × 2"))
+        let gap = e.id("Abstand")
+        #expect(Evaluator(e.sheet).result(gap).quantity?.unitChoices == ["mm", "cm", "m", "km"])
+        e.setUnit("cm", of: gap)
+        #expect(Evaluator(e.sheet).text(gap) == "75 cm")
+        #expect(Evaluator(e.sheet).text(e.id("Doppelt")) == "1,5 m")
+        #expect(Evaluator(e.sheet).text(Quantity(0.1, ["m": 1]), like: gap) == "10 cm")
+        #expect(e.sheet.plainText().contains("Abstand: Länge ÷ Felder = 75 cm"))
+        let stored = try JSONDecoder().decode(Sheet.self, from: JSONEncoder().encode(e.sheet))
+        #expect(stored == e.sheet)
+        // The line may come to something else later.
+        e.select(e.id("Länge")); e.backspace(); e.insert(.unit("€"))
+        #expect(Evaluator(e.sheet).text(gap) == "0,75 €")
+        // A typed value in another unit is worth showing.
+        var typed = SheetEditor(Sheet(title: "", text: "Breite: 14,5 cm"))
+        typed.setUnit("mm", of: typed.id("Breite"))
+        #expect(Evaluator(typed.sheet).text(typed.id("Breite")) == "145 mm")
+        #expect(!Evaluator(typed.sheet).repeatsInput(typed.sheet.lines[0], in: typed.sheet))
+    }
+
+    @Test func separatorOnlyInsideFunctions() {
+        var e = SheetEditor(Sheet(title: "", lines: [Line()]))
+        e.insert(.digit("2")); e.insert(.separator)
+        #expect(e.line.atoms == [.digit("2")])
+        e.clear()
+        for atom: Atom in [.maximum, .open, .open, .digit("2"), .separator, .close, .separator, .separator, .digit("3"), .close, .separator] { e.insert(atom) }
+        #expect(e.line.atoms == [.maximum, .open, .open, .digit("2"), .close, .separator, .digit("3"), .close])
+        #expect(Evaluator(e.sheet).text(e.selection) == "3")
+        e.moveCursor(to: 0); e.stepCursor(1)
+        #expect(e.cursor == 2)
+    }
+
+    @Test func notation() {
+        func node(_ text: String) -> MathNode {
+            let sheet = Sheet(title: "", lines: [Line()])
+            return MathNode.node(for: TextReader.read(text, in: sheet).atoms) { _ in false }
+        }
+        #expect(node("abrunden(7)") == .floor(.atoms(2..<3)))
+        #expect(node("max(7; 3 + 1)") == .call("max", [.atoms(2..<3), .row([.atoms(4..<5), .text("+"), .atoms(6..<7)])]))
+        #expect(node("aufrunden(7; 1)") == .call("aufrunden", [.atoms(2..<3), .atoms(4..<5)]))
+    }
+}
+
+@Suite struct CopiesAndExcerpts {
+    @Test func copyStandsOnItsOwn() {
+        var original = Sheet.examples()[0]
+        original.pinned = original.lastLine?.id
+        let copy = original.copy(title: "Terrasse 2", isTemplate: true)
+        #expect(copy.isTemplate && !original.isTemplate)
+        #expect(Set(copy.lines.map(\.id)).isDisjoint(with: original.lines.map(\.id)))
+        #expect(Set(copy.lines.flatMap(\.references)).isSubset(of: copy.lines.map(\.id)))
+        #expect(copy.pinnedLine?.name == original.pinnedLine?.name)
+        let a = Evaluator(original), b = Evaluator(copy)
+        #expect(original.lines.map { a.text($0.id) } == copy.lines.map { b.text($0.id) })
+    }
+
+    @Test func aGroupWithoutItsSteps() throws {
+        let sheet = Sheet.examples()[0], list = try #require(sheet.lines.first { $0.name == "Einkaufszettel" })
+        #expect(sheet.plainText(group: list.id, showsSteps: false) == "Terrasse\n\nEinkaufszettel\nPakete: 12\nLeisten: 17 Stk\nStelzlager: 143 Stk\nSchrauben: 924 Stk")
+    }
+}
+
+@Suite struct LinkedSheets {
+    /// Bad and Küche feed Haus, Haus feeds Jahr.
+    private func sheets() -> [Sheet] {
+        let bath = Sheet(title: "Bad", text: "Fläche: 10 m²\nPreis: 50 €/m²\nKosten: Fläche × Preis")
+        let kitchen = Sheet(title: "Küche", text: "Kosten: 300 €")
+        var house = SheetEditor(Sheet(title: "Haus"))
+        house.use(bath, line: nil); house.use(kitchen, line: nil)
+        house.appendLine(); house.rename(house.selection, to: "Gesamt")
+        house.insert(.reference(house.id("Bad"))); house.insert(.operation(.add)); house.insert(.reference(house.id("Küche")))
+        var year = SheetEditor(Sheet(title: "Jahr"))
+        year.use(house.sheet, line: house.id("Gesamt")); year.insert(.operation(.multiply)); year.insert(.digit("2"))
+        return Workbook.refreshed([year.sheet, house.sheet, bath, kitchen])
+    }
+    private func total(_ sheet: Sheet) -> String { sheet.total().map { let e = Evaluator(sheet); return e.result($0.id).error ?? e.text($0.id) } ?? "" }
+
+    @Test func aChangeRunsThroughTheChain() {
+        var all = sheets()
+        #expect(all.map(total) == ["1.600 €", "800 €", "500 €", "300 €"])
+        #expect(all[0].lines[0].name == "Gesamt")
+        #expect(all[0].expressionText(all[0].lines[0].atoms) == "Haus › Gesamt × 2")
+        var bath = SheetEditor(all[2])
+        bath.setNumber(line: bath.id("Fläche"), at: 0, to: 20)
+        bath.retitle("Bad oben")
+        all[2] = bath.sheet
+        all = Workbook.refreshed(all)
+        #expect(all.map(total) == ["2.600 €", "1.300 €", "1.000 €", "300 €"])
+        #expect(all[1].imports.map(\.name) == ["Bad oben", "Küche"])
+        // Another line becomes the total.
+        all[2].pinned = bath.id("Preis")
+        #expect(Evaluator(Workbook.refreshed(all)[1]).result(all[1].lines[0].id).text == "50 €/m²")
+    }
+
+    @Test func aDeletedSourceLeavesItsValue() throws {
+        let all = sheets(), left = Workbook.refreshed(Array(all.dropLast(2)))
+        #expect(left.map(total) == ["1.600 €", "800 €"])
+        #expect(left[1].imports.map(\.isGone) == [true, true])
+        #expect(Workbook.refreshed(left + all.suffix(2))[1].imports.map(\.isGone) == [false, false])
+        #expect(Workbook.users(of: all[2].id, in: all) == ["Haus"])
+        let stored = try JSONDecoder().decode([Sheet].self, from: JSONEncoder().encode(left))
+        #expect(stored == left)
+    }
+
+    @Test func circlesAreReportedNotFollowed() {
+        var all = sheets()
+        #expect(Workbook.does(all[0].id, dependOn: all[2].id, in: all))
+        #expect(!Workbook.does(all[2].id, dependOn: all[0].id, in: all))
+        var bath = SheetEditor(all[2])
+        bath.use(all[0], line: nil)
+        all[2] = bath.sheet
+        all = Workbook.refreshed(all)
+        #expect(Evaluator(all[2]).result(all[2].lines.last!.id).error?.hasPrefix("Kreisbezug") == true)
+        #expect(Evaluator(all[0]).result(all[0].lines[0].id).error?.hasPrefix("Kreisbezug") == true)
+    }
+
+    @Test func aSourceWithoutResult() {
+        let empty = Sheet(title: "Leer")
+        var e = SheetEditor(Sheet(title: "Ziel"))
+        e.use(empty, line: nil)
+        let all = Workbook.refreshed([e.sheet, empty])
+        #expect(Evaluator(all[0]).result(e.selection).error == "Leer prüfen")
+    }
+
+    @Test func fillsTheGapAndLetsGo() {
+        let all = sheets()
+        var e = SheetEditor(Sheet(title: "", text: "Puffer: 100 €"))
+        e.insert(.operation(.add)); e.use(all[3], line: nil); e.use(all[3], line: nil)
+        #expect(e.sheet.lines.count == 2 && e.sheet.imports.count == 1)
+        e = SheetEditor(Workbook.refreshed([e.sheet] + all)[0])
+        #expect(e.result("Puffer") == "400 €")
+        e.unlink(line: e.id("Puffer"), at: 5)
+        #expect(e.sheet.expressionText(e.sheet.lines[0].atoms) == "100 € + 300 €")
+        e.delete(e.sheet.lines[1].id)
+        #expect(Workbook.refreshed([e.sheet] + all)[0].imports.isEmpty)
+    }
+
+    @Test func linksFollowATwin() {
+        let all = sheets(), twin = all[2].copy(title: "Bad")
+        let house = Workbook.relinked(all[1], from: all[2], to: twin)
+        #expect(total(Workbook.refreshed([house, twin, all[3]])[0]) == "800 €")
+        #expect(!house.sameContent(as: all[1]))
     }
 }

@@ -27,7 +27,10 @@ public extension Sheet {
 
     /// Large sheets to try things out with. Every number is an example.
     static func largeExamples() -> [Sheet] {
-        [Sheet(title: "Gartenhaus", text: gardenHouse), Sheet(title: "Badsanierung", text: bathroom), Sheet(title: "Einfamilienhaus", text: house)]
+        var home = Sheet(title: "Einfamilienhaus", text: house)
+        // The monthly rate comes last, but the project is what it is about.
+        home.pinned = home.lines.first { $0.name == "Projektkosten" }?.id
+        return [Sheet(title: "Gartenhaus", text: gardenHouse), Sheet(title: "Badsanierung", text: bathroom), home]
     }
 }
 

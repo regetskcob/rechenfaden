@@ -19,6 +19,13 @@ Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe
 - Bei jeder Änderung am Format eine Datei der bisherigen Fassung nach
   `RechenfadenKit/Tests/RechenfadenKitTests/Fixtures` legen. Vorhandene Dateien dort nie ändern oder löschen.
 
+## Einheiten, Verweise auf andere Blätter, Teilen
+
+- Gerechnet wird in Grundeinheiten. `Line.unit` ändert nur die Anzeige. `Quantity.unit` merkt sich die sichtbare Einheit fürs Runden, sonst würden aus 14,6 cm 0 m.
+- Werte aus anderen Blättern stehen als `Import` im Blatt, mit dem letzten bekannten Wert. `Workbook.refreshed` bringt sie auf den Stand und erkennt Kreise. Jedes Gerät macht das selbst, es ist keine Änderung für iCloud.
+- Vorlagen sind Blätter mit `isTemplate`. Alles, was Blätter auflistet, muss sie aussortieren.
+- PDF und Bild zeichnet `SharedPaper`. Zahl und Einheit haben eigene Spalten, alle Zahlen dieselbe Größe, Beträge immer mit Cent (`Evaluator.columns`).
+
 ## Fläche und Formeln
 
 - Die Fläche liegt in einer `UIScrollView` (`ZoomCanvas`), weil SwiftUIs `ScrollView` nicht zoomt. Fäden als `Path` zeichnen, ein großes `Canvas` wird verkleinert abgeschnitten.

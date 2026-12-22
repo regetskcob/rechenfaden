@@ -166,6 +166,7 @@ struct KeyCatcher: UIViewRepresentable {
             case "%": model.press(.percent)
             case "(": model.press(.open)
             case ")": model.press(.close)
+            case ";": model.press(.separator)
             case "²", "^": model.press(.squared)
             case "√": model.press(.root)
             case "€": model.press(.unit("€"))

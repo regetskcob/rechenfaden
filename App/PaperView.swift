@@ -154,6 +154,7 @@ struct LineMenu: View {
             Button("Mit Ergebnis weiterrechnen", systemImage: "arrow.turn.down.right") { model.edit { $0.use(line.id) } }
             Button("Ergebnis kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = result }
         }
+        UnitMenu(line: line)
         if !line.isHeading {
             Button("Neue Gruppe ab hier", systemImage: "rectangle.badge.plus") { model.addGroup(at: line.id) }
         }
@@ -169,10 +170,39 @@ struct LineMenu: View {
                 }
             }
         }
+        ForEach(line.imports.compactMap(model.sheet.imported)) { entry in
+            Menu(entry.name, systemImage: "arrow.up.forward.square") {
+                if entry.isGone { Text("Quelle gelöscht, der letzte Wert bleibt") } else {
+                    Button("Blatt öffnen", systemImage: "doc") { model.open(entry.sheet); if let source = entry.line { model.select(source) } }
+                }
+                Button("Als festen Wert übernehmen", systemImage: "number") {
+                    if let index = line.atoms.firstIndex(of: .external(entry.id)) { model.edit { $0.unlink(line: line.id, at: index) } }
+                }
+            }
+        }
         if line.id == model.sheet.pinned || model.sheet.pinnedLine == nil && line.id == model.sheet.lastLine?.id { PinButton() }
         SplitButton(heading: line.id)
         Button("Duplizieren", systemImage: "plus.square.on.square") { model.edit { $0.duplicate(line.id) } }
         Button("Löschen", systemImage: "trash", role: .destructive) { model.edit { $0.delete(line.id) } }
+    }
+}
+
+/// The unit a result is shown in. The calculation does not change.
+struct UnitMenu: View {
+    @Environment(AppModel.self) private var model
+    let line: Line
+
+    var body: some View {
+        let choices = model.evaluator.result(line.id).quantity?.unitChoices ?? []
+        if !choices.isEmpty {
+            Menu("Ergebnis in …", systemImage: "ruler") {
+                Picker("Einheit", selection: Binding(get: { line.unit.flatMap { choices.contains($0) ? $0 : nil } }, set: { unit in model.edit { $0.setUnit(unit, of: line.id) } })) {
+                    Text("Automatisch").tag(String?.none)
+                    ForEach(choices, id: \.self) { Text($0).tag(Optional($0)) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            }
+        }
     }
 }
 

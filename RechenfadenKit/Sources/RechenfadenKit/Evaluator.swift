@@ -5,7 +5,7 @@ import Foundation
 
 public enum CalculationError: Error, Hashable, Sendable {
     case cycle(String), missingSource, emptySource(String), failingSource(String)
-    case mismatch(String, String), divisionByZero, negativeRoot, missingNumber, parenthesis, noResult
+    case mismatch(String, String), divisionByZero, negativeRoot, missingNumber, parenthesis, noResult, tooManyValues
 
     public var message: String {
         switch self {
@@ -19,6 +19,7 @@ public enum CalculationError: Error, Hashable, Sendable {
         case .missingNumber: "Hier fehlt eine Zahl"
         case .parenthesis: "Klammer prüfen"
         case .noResult: "Kein Ergebnis"
+        case .tooManyValues: "Zu viele Werte in der Klammer"
         }
     }
 }
@@ -36,6 +37,8 @@ public struct Evaluator: Sendable {
     private let results: [UUID: Outcome]
     /// Plain measures keep the unit they were typed in: 14,5 cm, not 0,145 m.
     private let typed: [UUID: String]
+    /// Chosen by the user.
+    private let units: [UUID: String]
 
     public init(_ sheet: Sheet) {
         var pass = Pass(sheet: sheet)
@@ -45,17 +48,36 @@ public struct Evaluator: Sendable {
         for line in sheet.lines {
             guard case .unit(let unit)? = line.atoms.last, line.atoms.count > 1, line.atoms.dropLast().allSatisfy(\.isDigit) else { continue }
             let digits = line.atoms.dropLast().map { if case .digit(let d) = $0 { d } else { "" } }.joined()
-            typed[line.id] = NumberText.string(Parser.number(digits), money: unit == "€") + " " + unit
+            let value = Parser.number(digits)
+            typed[line.id] = NumberText.string(value, money: NumberText.isMoney(value, unit: unit)) + " " + unit
         }
         self.typed = typed
+        units = Dictionary(sheet.lines.compactMap { line in line.unit.map { (line.id, $0) } }) { first, _ in first }
     }
 
-    public func text(_ id: UUID) -> String { typed[id] ?? result(id).text }
+    public func text(_ id: UUID) -> String { converted(result(id).quantity, for: id) ?? typed[id] ?? result(id).text }
+
+    /// Number and unit apart, for columns on paper. Amounts always show their cents, so points and commas stand below each other.
+    public func columns(_ id: UUID) -> (number: String, unit: String) {
+        let parts = text(id).split(separator: " ", maxSplits: 1).map(String.init)
+        guard let number = parts.first else { return ("", "") }
+        let unit = parts.count > 1 ? parts[1] : ""
+        return (unit.hasPrefix("€") && number.allSatisfy { $0.isNumber || $0 == "." || $0 == "−" } ? number + ",00" : number, unit)
+    }
+
+    /// Another value of the same kind, written like the result of this line.
+    public func text(_ quantity: Quantity, like id: UUID) -> String { converted(quantity, for: id) ?? quantity.text }
+
+    /// `nil` without a chosen unit, or when the result no longer has that kind of unit.
+    private func converted(_ quantity: Quantity?, for id: UUID) -> String? {
+        guard let quantity, let unit = units[id], let value = quantity.value(in: unit) else { return nil }
+        return NumberText.string(value, maxDecimals: 3) + " " + unit
+    }
     public func result(_ id: UUID) -> Outcome { results[id] ?? .empty }
 
     /// Evaluates an expression that is not part of the sheet yet.
     public func evaluate(_ atoms: [Atom], in sheet: Sheet) -> Outcome {
-        Parser.run(atoms) { Pass.dependency($0, result: results[$0], sheet: sheet) }
+        Parser.run(atoms) { sheet.imported($0)?.result ?? Pass.dependency($0, result: results[$0], sheet: sheet) }
     }
 
     private struct Pass {
@@ -71,7 +93,8 @@ public struct Evaluator: Sendable {
             var sources: [UUID: Outcome] = [:]
             for source in line.references { sources[source] = evaluate(source) }
             let sheet = sheet, known = sources
-            let outcome = Parser.run(line.atoms) { Pass.dependency($0, result: known[$0], sheet: sheet) }
+            var outcome = Parser.run(line.atoms) { sheet.imported($0)?.result ?? Pass.dependency($0, result: known[$0], sheet: sheet) }
+            if let unit = line.unit, case .value(var quantity) = outcome, quantity.value(in: unit) != nil { quantity.unit = unit; outcome = .value(quantity) }
             active.remove(id)
             done[id] = outcome
             return outcome
@@ -146,11 +169,8 @@ struct Parser {
             case (true, true): left.value += sign * right.value
             case (false, true): left.value *= 1 + sign * right.value / 100
             default:
-                let plain = left.plain
-                if !plain.dimensions.isEmpty, !right.dimensions.isEmpty, !Self.sameDimensions(plain, right) {
-                    throw CalculationError.mismatch(plain.unitText, right.unitText)
-                }
-                left = Quantity(plain.value + sign * right.value, plain.dimensions.isEmpty ? right.dimensions : plain.dimensions)
+                let plain = left.plain, right = try right.aligned(to: plain)
+                left = Quantity(plain.value + sign * right.value, plain.dimensions.isEmpty ? right.dimensions : plain.dimensions, unit: plain.unit ?? right.unit)
             }
         }
     }
@@ -171,7 +191,8 @@ struct Parser {
 
     private var startsOperand: Bool {
         switch current {
-        case .number, .atom(.reference), .atom(.open), .atom(.root), .atom(.roundUp): true
+        case .number, .atom(.reference), .atom(.external), .atom(.open), .atom(.root): true
+        case .atom(let atom): atom.isFunction
         default: false
         }
     }
@@ -193,16 +214,42 @@ struct Parser {
             if q.value < 0 { throw CalculationError.negativeRoot }
             return Quantity(q.value.squareRoot(), q.dimensions.mapValues { $0 / 2 })
         }
-        if take(.roundUp) {
-            // Nine decimals first, so 12,000000000001 does not become 13.
-            let q = try factor().plain
-            return Quantity(((q.value * 1e9).rounded() / 1e9).rounded(.up), q.dimensions)
+        if case .atom(let atom) = current, atom.isFunction {
+            position += 1
+            guard take(.open) else { return try Self.apply(atom, to: [factor().plain]) }
+            var values = [try sum().plain]
+            // The next value may still be missing.
+            while take(.separator), current != nil, current != .atom(.close) { values.append(try sum().plain) }
+            _ = take(.close)
+            return try Self.apply(atom, to: values)
         }
         if take(.open) { let q = try sum(); _ = take(.close); return q }
         switch current {
         case .number(let value): position += 1; return Quantity(value)
-        case .atom(.reference(let id)): position += 1; return try lookup(id).get()
+        case .atom(.reference(let id)), .atom(.external(let id)): position += 1; return try lookup(id).get()
         default: throw CalculationError.missingNumber
         }
+    }
+
+    private static func apply(_ function: Atom, to values: [Quantity]) throws -> Quantity {
+        if function == .minimum || function == .maximum {
+            var best = values[0]
+            for value in values.dropFirst() {
+                let value = try value.aligned(to: best), dimensions = best.dimensions.isEmpty ? value.dimensions : best.dimensions
+                best = Quantity(function == .minimum ? min(best.value, value.value) : max(best.value, value.value), dimensions, unit: best.unit ?? value.unit)
+            }
+            return best
+        }
+        guard values.count < 3 else { throw CalculationError.tooManyValues }
+        // The second value is the number of decimals.
+        var scale = 1.0
+        if values.count == 2 {
+            guard values[1].dimensions.isEmpty else { throw CalculationError.mismatch("Nachkommastellen", values[1].unitText) }
+            scale = pow(10, min(max(values[1].value.rounded(), -9), 9))
+        }
+        let rule: FloatingPointRoundingRule = function == .roundUp ? .up : function == .roundDown ? .down : .toNearestOrAwayFromZero
+        // Nine decimals first, so 12,000000000001 does not become 13.
+        let step = values[0].roundingStep, scaled = values[0].value / step * scale, clean = (scaled * 1e9).rounded() / 1e9
+        return Quantity(clean.rounded(rule) / scale * step, values[0].dimensions, unit: values[0].unit)
     }
 }

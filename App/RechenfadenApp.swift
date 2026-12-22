@@ -24,6 +24,10 @@ struct RechenfadenApp: App {
                 Menu("Beispiel öffnen") { ForEach(Sheet.gallery()) { sheet in Button(sheet.title) { model.adopt(sheet) } } }
                 Button("Rechnung beschreiben …") { model.isSuggesting = true }.keyboardShortcut("b", modifiers: [.command, .shift])
                 Button("Blatt umbenennen …") { model.isRetitling = true }
+                Button("Blatt duplizieren") { model.duplicateSheet(model.sheet.id) }.keyboardShortcut("d", modifiers: [.command, .shift])
+                Button("Als Vorlage sichern") { model.saveTemplate(from: model.sheet.id) }.disabled(model.sheet.isTemplate)
+                Menu("Neu aus Vorlage") { ForEach(model.templates) { sheet in Button(sheet.title) { model.duplicateSheet(sheet.id) } } }.disabled(model.templates.isEmpty)
+                Button("Teilen …") { model.sharing = model.sheet }.keyboardShortcut("e", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Widerrufen") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
@@ -32,6 +36,7 @@ struct RechenfadenApp: App {
             CommandMenu("Rechnung") {
                 Button("Neue Zahl") { model.edit { $0.appendLine() } }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("Neue Gruppe") { model.addGroup() }.keyboardShortcut("g", modifiers: [.command, .shift])
+                Button("Wert aus anderem Blatt …") { model.isPickingSource = true }.keyboardShortcut("l", modifiers: [.command, .shift])
                 PinButton().environment(model)
                 Button("Als Text eingeben") { model.openText() }.keyboardShortcut("t")
                 Button("Zeile duplizieren") { model.edit { $0.duplicate($0.selection) } }.keyboardShortcut("d")

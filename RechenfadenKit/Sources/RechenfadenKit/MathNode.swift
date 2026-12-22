@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// An expression the way it is written by hand: fractions instead of ÷, ⌈ ⌉ for rounding up.
+/// An expression the way it is written by hand: fractions instead of ÷, ⌈ ⌉ and ⌊ ⌋ for rounding up and down.
 public indirect enum MathNode: Hashable, Sendable {
     /// A number, a source, a unit or a percent sign of the line.
     case atoms(Range<Int>)
@@ -11,7 +11,9 @@ public indirect enum MathNode: Hashable, Sendable {
     case text(String)
     case row([MathNode])
     case fraction(MathNode, MathNode)
-    case ceiling(MathNode), root(MathNode), brackets(MathNode), square(MathNode)
+    case ceiling(MathNode), floor(MathNode), root(MathNode), brackets(MathNode), square(MathNode)
+    /// A function by its name, with its values.
+    case call(String, [MathNode])
     /// An operand that is still to be typed.
     case gap
 
@@ -91,15 +93,14 @@ public indirect enum MathNode: Hashable, Sendable {
                 switch atom {
                 case .operation(let sign): return row([.text(sign.rawValue), operand(rest)])
                 case .root: return .root(bare(operand(rest)))
-                case .roundUp: return .ceiling(bare(operand(rest)))
-                default: break
+                default: if atom.isFunction { return function(atom, [bare(operand(rest))]) }
                 }
             }
             var result = MathNode.atoms(first.range), needsBrackets = false
             if let content = first.content {
                 let inner = sum(content[...])
-                result = first.isFunction ? .ceiling(inner.node) : inner.node
-                if !first.isFunction {
+                if first.isFunction { result = function(atom, values(content)) } else {
+                    result = inner.node
                     if case .row = inner.node { needsBrackets = !inner.isSum }
                     if case .fraction = inner.node { needsBrackets = true }
                     if inner.isSum { result = .brackets(inner.node) }
@@ -111,6 +112,24 @@ public indirect enum MathNode: Hashable, Sendable {
                 } else { result = row([result, .atoms(part.range)]) }
             }
             return result
+        }
+
+        private func function(_ atom: Atom, _ values: [MathNode]) -> MathNode {
+            if values.count == 1, atom == .roundUp { return .ceiling(values[0]) }
+            if values.count == 1, atom == .roundDown { return .floor(values[0]) }
+            return .call(atom.functionName ?? "", values)
+        }
+
+        /// The values of a function, parted at the semicolons.
+        private func values(_ content: [[FormulaPart]]) -> [MathNode] {
+            var groups: [[[FormulaPart]]] = [[]]
+            for cluster in content {
+                let ends = cluster.last.map { $0.content == nil && atoms[$0.range.lowerBound] == .separator } ?? false
+                let parts = ends ? Array(cluster.dropLast()) : cluster
+                if !parts.isEmpty { groups[groups.count - 1].append(parts) }
+                if ends { groups.append([]) }
+            }
+            return groups.map { sum($0[...]).node }
         }
 
         /// Fraction bar, root and ⌈ ⌉ group by themselves.

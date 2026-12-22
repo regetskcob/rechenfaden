@@ -52,10 +52,10 @@ public struct SheetEditor: Hashable, Sendable {
 
     public mutating func moveCursor(to position: Int) { cursor = min(max(position, 0), line.atoms.count) }
 
-    /// One step left or right. Nothing can be typed between "aufrunden" and its bracket, so that gap is skipped.
+    /// One step left or right. Nothing can be typed between a function and its bracket, so that gap is skipped.
     public mutating func stepCursor(_ step: Int) {
         moveCursor(to: cursor + step)
-        if cursor > 0, cursor < line.atoms.count, line.atoms[cursor - 1] == .roundUp, line.atoms[cursor] == .open { moveCursor(to: cursor + step) }
+        if cursor > 0, cursor < line.atoms.count, line.atoms[cursor - 1].isFunction, line.atoms[cursor] == .open { moveCursor(to: cursor + step) }
     }
 
     public mutating func selectNeighbour(_ offset: Int) {
@@ -93,9 +93,23 @@ public struct SheetEditor: Hashable, Sendable {
             if previous.isUnit { sheet.lines[index].atoms[cursor - 1] = atom } else { put([atom]) }
         case .percent, .squared, .close:
             if !awaitsOperand { put([atom]) }
-        case .reference, .open, .root, .roundUp:
+        case .separator:
+            if !awaitsOperand, isInFunction { put([atom]) }
+        case .reference, .external, .open, .root, .roundUp, .roundDown, .round, .minimum, .maximum:
             put(awaitsOperand ? [atom] : [.operation(.multiply), atom])
         }
+    }
+
+    /// Whether the innermost open bracket in front of the cursor belongs to a function.
+    public var isInFunction: Bool {
+        var depth = 0
+        for position in line.atoms[..<cursor].indices.reversed() {
+            if line.atoms[position] == .close { depth += 1 }
+            guard line.atoms[position] == .open else { continue }
+            if depth == 0 { return position > 0 && line.atoms[position - 1].isFunction }
+            depth -= 1
+        }
+        return false
     }
 
     private mutating func put(_ atoms: [Atom]) {
@@ -148,12 +162,12 @@ public struct SheetEditor: Hashable, Sendable {
         let users = sheet.lines.filter { $0.references.contains(id) }
         guard !users.isEmpty else { return nil }
         let name = sheet.name(of: id), names = users.map { sheet.name(of: $0.id) }
-        let result = Evaluator(sheet).result(id), frozen = Self.frozen(result)
+        let evaluator = Evaluator(sheet), result = evaluator.result(id), frozen = Self.frozen(result)
         for user in users {
             guard let position = sheet.index(of: user.id) else { continue }
             sheet.lines[position].atoms = user.atoms.flatMap { $0 == .reference(id) ? frozen : [$0] }
         }
-        let value = result.quantity?.text ?? "0"
+        let value = result.quantity.map { evaluator.text($0, like: id) } ?? "0"
         return "\(name) \(action). \(names.formatted(.list(type: .and).locale(NumberText.locale))) \(users.count > 1 ? "behalten" : "behält") \(value) als festen Wert."
     }
 
@@ -193,7 +207,14 @@ public struct SheetEditor: Hashable, Sendable {
 
     public mutating func duplicate(_ id: UUID) {
         guard let line = sheet.line(id) else { return }
-        select(insertLine(Line(name: line.name.isEmpty ? "" : line.name + " Kopie", atoms: line.atoms), after: id))
+        var copy = Line(name: line.name.isEmpty ? "" : line.name + " Kopie", atoms: line.atoms)
+        copy.unit = line.unit
+        select(insertLine(copy, after: id))
+    }
+
+    /// Shows the result in another unit, or in the usual one with `nil`.
+    public mutating func setUnit(_ unit: String?, of id: UUID) {
+        if let row = sheet.index(of: id) { sheet.lines[row].unit = unit }
     }
 
     /// Moves a line in front of another one, or to the end. A collapsed heading takes its group along.
@@ -346,6 +367,23 @@ public struct SheetEditor: Hashable, Sendable {
         }
     }
 
+    /// Takes a value from another sheet: into the gap of the current calculation, or as a named line of its own.
+    /// `line` is `nil` for the total. The value itself comes with `Workbook.refreshed`.
+    public mutating func use(_ source: Sheet, line: UUID?) {
+        let known = sheet.imports.first { $0.sheet == source.id && $0.line == line }
+        let entry = known ?? Import(sheet: source.id, line: line, name: source.title + (line.map { " › " + source.name(of: $0) } ?? ""))
+        if known == nil { sheet.imports.append(entry) }
+        if !self.line.atoms.isEmpty, awaitsOperand { insert(.external(entry.id)); return }
+        if !self.line.isBlank, !isEmptyField(self.line) { appendLine() }
+        cursor = 0
+        if self.line.name.isEmpty { sheet.lines[index].name = line.map { source.name(of: $0) } ?? source.title }
+        sheet.lines[index].unit = (line ?? source.total()?.id).flatMap { source.line($0)?.unit }
+        put([.external(entry.id)])
+        stayBelowCollapsedGroup()
+    }
+
+    public mutating func setImports(_ imports: [Import]) { sheet.imports = imports }
+
     /// Whether the target is just a typed number that equals the source, so the thread may mean "take over the value".
     public func canCouple(_ source: UUID, to target: UUID) -> Bool {
         guard source != target, sheet.line(target)?.isConstant == true, !sheet.dependents(of: target).contains(source) else { return false }
@@ -385,8 +423,8 @@ public struct SheetEditor: Hashable, Sendable {
     /// Replaces a reference by its current value.
     public mutating func unlink(line id: UUID, at position: Int) {
         guard let row = sheet.index(of: id), sheet.lines[row].atoms.indices.contains(position),
-              let source = sheet.lines[row].atoms[position].referenced else { return }
-        let frozen = Self.frozen(Evaluator(sheet).result(source))
+              case let atom = sheet.lines[row].atoms[position], atom.referenced ?? atom.imported != nil else { return }
+        let frozen = Self.frozen(Evaluator(sheet).evaluate([atom], in: sheet))
         sheet.lines[row].atoms.replaceSubrange(position...position, with: frozen)
         select(id, cursor: position + frozen.count)
         notice = "Verweis gelöst. Hier steht jetzt ein fester Wert."

@@ -28,6 +28,9 @@ final class AppModel {
     var isRetitling = false
     var isSuggesting = false
     var isLaserOpen = false
+    /// The sheet that is about to leave the app.
+    var sharing: Sheet?
+    var isPickingSource = false
     let canvasZoom = CanvasZoom()
     let laser = LaserMeter()
     /// Fast input from a keyboard is taken as a measured value.
@@ -56,7 +59,7 @@ final class AppModel {
         }
         let sheets = loaded.flatMap { $0.isEmpty ? nil : $0 } ?? Sheet.starters()
         let last = UserDefaults.standard.string(forKey: "sheet").flatMap(UUID.init)
-        let editor = SheetEditor(sheets.first { $0.id == last } ?? sheets[0])
+        let editor = SheetEditor(sheets.first { $0.id == last } ?? sheets.first { !$0.isTemplate } ?? sheets[0])
         self.sheets = sheets
         self.editor = editor
         evaluator = Evaluator(editor.sheet)
@@ -71,7 +74,7 @@ final class AppModel {
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
     /// A hardware keyboard drives the calculator unless a text field needs it.
-    var catchesKeys: Bool { !isNaming && !isRetitling && !isSuggesting && !isLaserOpen && textEntry == nil && alert == nil }
+    var catchesKeys: Bool { !isNaming && !isRetitling && !isSuggesting && !isLaserOpen && sharing == nil && !isPickingSource && textEntry == nil && alert == nil }
 
     // MARK: Introduction
 
@@ -141,8 +144,19 @@ final class AppModel {
             sheets[index] = next.sheet
             sheets[index].modified = .now
         }
+        refreshLinks()
         cloud.changed(next.sheet.id)
         saveSoon()
+    }
+
+    /// Passes changed results on to the sheets that calculate with them. Every device does this for itself, so it is no change to sync.
+    private func refreshLinks() {
+        let fresh = Workbook.refreshed(sheets)
+        guard fresh != sheets else { return }
+        sheets = fresh
+        guard let now = fresh.first(where: { $0.id == sheet.id }), now.imports != sheet.imports else { return }
+        editor.setImports(now.imports)
+        evaluator = Evaluator(editor.sheet)
     }
 
     func undo() { step(from: \.undoStack, to: \.redoStack) }
@@ -198,7 +212,7 @@ final class AppModel {
     func preview(_ joining: Joining, by operation: RechenfadenKit.Operation) -> String {
         var trial = editor
         trial.link(joining.source, to: joining.target, by: operation)
-        return Evaluator(trial.sheet).result(joining.target).text
+        return Evaluator(trial.sheet).text(joining.target)
     }
 
     func press(_ atoms: Atom...) {
@@ -283,13 +297,40 @@ final class AppModel {
     }
 
     func addSheet() {
-        let titles = Set(sheets.map(\.title))
-        var title = "Neues Blatt", number = 2
-        while titles.contains(title) { title = "Neues Blatt \(number)"; number += 1 }
-        let new = Sheet(title: title)
+        let new = Sheet(title: freeTitle("Neues Blatt"))
         sheets.insert(new, at: 0)
         open(new.id)
         saveSoon()
+    }
+
+    /// "Terrasse", then "Terrasse 2". Templates may share their title with a sheet.
+    private func freeTitle(_ title: String, amongTemplates: Bool = false) -> String {
+        let titles = Set(sheets.filter { $0.isTemplate == amongTemplates }.map(\.title))
+        return titles.contains(title) ? (2...).lazy.map { "\(title) \($0)" }.first { !titles.contains($0) } ?? title : title
+    }
+
+    var templates: [Sheet] { sheets.filter(\.isTemplate) }
+
+    /// A copy to go on with, also for starting from a template.
+    func duplicateSheet(_ id: UUID) {
+        guard let original = sheets.first(where: { $0.id == id }) else { return }
+        let new = original.copy(title: freeTitle(original.title))
+        sheets.insert(new, at: 0)
+        open(new.id)
+        cloud.changed(new.id)
+        // The measures to change stand at the top.
+        if let first = new.lines.first?.id { edit { $0.select(first) } }
+        saveSoon()
+    }
+
+    /// Keeps a copy as a template; the sheet itself stays what it is.
+    func saveTemplate(from id: UUID) {
+        guard let original = sheets.first(where: { $0.id == id }) else { return }
+        let new = original.copy(title: freeTitle(original.title, amongTemplates: true), isTemplate: true)
+        sheets.append(new)
+        cloud.changed(new.id)
+        saveSoon()
+        alert = "„\(new.title)“ liegt jetzt bei den Vorlagen unter der Blätterliste. Tippe sie dort an, um ein neues Blatt daraus zu beginnen."
     }
 
     /// Adds a finished sheet, with an empty line to go on.
@@ -315,15 +356,20 @@ final class AppModel {
     func dropSheet(_ id: UUID) {
         guard let index = sheets.firstIndex(where: { $0.id == id }) else { return }
         sheets.remove(at: index)
-        if sheets.isEmpty { sheets = [Sheet(title: "Neues Blatt")] }
-        if id == sheet.id { open(sheets[min(index, sheets.count - 1)].id) }
+        // Templates alone leave nothing to work on.
+        if sheets.allSatisfy(\.isTemplate) { sheets.insert(Sheet(title: "Neues Blatt"), at: 0) }
+        if id == sheet.id, let next = sheets[min(index, sheets.count - 1)...].first(where: { !$0.isTemplate }) ?? sheets.last(where: { !$0.isTemplate }) { open(next.id) }
+        refreshLinks()
         saveSoon()
     }
 
     /// A sheet from another device, as a new one or in place of an existing one.
     func takeOver(_ new: Sheet, replacing old: UUID?) {
-        guard let index = sheets.firstIndex(where: { $0.id == old }) else { sheets.insert(new, at: 0); saveSoon(); return }
+        guard let index = sheets.firstIndex(where: { $0.id == old }) else { sheets.insert(new, at: 0); refreshLinks(); saveSoon(); return }
+        let replaced = sheets[index]
         sheets[index] = new
+        if replaced.id != new.id { relink(from: replaced, to: new) }
+        defer { refreshLinks() }
         saveSoon()
         if let step = tour?.step, tour?.sheet == old { tour = TourState(sheet: new.id, step: step, start: new) }
         guard sheet.id == old else { return }
@@ -335,6 +381,14 @@ final class AppModel {
         if new.line(line) != nil { editor.select(line) }
         evaluator = Evaluator(new)
         UserDefaults.standard.set(new.id.uuidString, forKey: "sheet")
+    }
+
+    private func relink(from old: Sheet, to new: Sheet) {
+        for index in sheets.indices where sheets[index].imports.contains(where: { $0.sheet == old.id }) {
+            sheets[index] = Workbook.relinked(sheets[index], from: old, to: new)
+            if sheets[index].id == sheet.id { editor.setImports(sheets[index].imports) }
+            cloud.changed(sheets[index].id)
+        }
     }
 
     /// Once, before the first contact with iCloud.

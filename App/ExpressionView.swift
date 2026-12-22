@@ -55,7 +55,8 @@ struct ExpressionView: View {
             ForEach(Array(clusters.enumerated()), id: \.element.first?.id) { number, cluster in
                 ForEach(cluster) { view(for: $0).layoutValue(key: Cluster.self, value: number) }
             }
-            if cursor == end, end == 0 || !line.atoms[end - 1].isDigit {
+            // An open bracket at the end shows the cursor itself.
+            if cursor == end, end == 0 || !line.atoms[end - 1].isDigit, clusters.last?.last.map({ $0.content != nil && $0.contentEnd == end }) != true {
                 CursorView().layoutValue(key: Cluster.self, value: max(0, clusters.count - 1))
             }
             if let result { result.lineLimit(3).layoutValue(key: Cluster.self, value: -1) }
@@ -94,7 +95,7 @@ struct ExpressionView: View {
         .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: height / 2))
         .background(target(start, part.range.upperBound, inside: min(part.contentEnd, start + (part.isFunction ? 2 : 1))...part.contentEnd))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(part.isFunction ? "aufrunden" : "Klammer")
+        .accessibilityLabel(part.isFunction ? symbol(line.atoms[start]) : "Klammer")
     }
 
     private func number(_ range: Range<Int>) -> some View {
@@ -155,6 +156,11 @@ struct ExpressionView: View {
         if let source = atom.referenced {
             SourceCapsule(name: model.sheet.name(of: source), tint: model.sheet.line(source)?.tint, height: height - 4, padding: padding)
                 .background(target(index, index + 1))
+        } else if let source = atom.imported {
+            let entry = model.sheet.imported(source)
+            SourceCapsule(name: (entry?.isGone == true ? "⚠︎ " : "↗ ") + symbol(atom), tint: nil, height: height - 4, padding: padding)
+                .background(target(index, index + 1))
+                .accessibilityLabel("\(symbol(atom)), aus einem anderen Blatt")
         } else {
             Text(atom.isOperation ? symbol(atom).trimmingCharacters(in: .whitespaces) : symbol(atom))
                 .foregroundStyle(atom.isOperation ? .primary : .secondary)

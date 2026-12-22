@@ -53,7 +53,7 @@ struct Keypad: View {
     private var first: [Key] {
         [
             digit("7", "(", "Klammer auf", .open), digit("8", ")", "Klammer zu", .close), digit("9", "√", "Wurzel", .root),
-            Key(id: "÷", label: "geteilt durch") { model.press(.operation(.divide)) },
+            Key(id: "÷", label: "geteilt durch", second: ("rund.", "Runden", { model.press(.round, .open) })) { model.press(.operation(.divide)) },
             Key(id: "⌫", symbol: "delete.left", label: "Löschen",
                 second: ("alles", "Zeile leeren", { model.edit { $0.clear() }; model.secondLayer = false })) { model.edit { $0.backspace() } },
         ]
@@ -63,15 +63,15 @@ struct Keypad: View {
         [
             digit("4", "€", "Euro", .unit("€")), digit("5", "m", "Meter", .unit("m")), digit("6", "m²", "Quadratmeter", .unit("m²")),
             Key(id: "×", label: "mal", second: ("²", "Quadrat", { model.press(.squared) })) { model.press(.operation(.multiply)) },
-            Key(id: "%", label: "Prozent") { model.press(.percent) },
+            Key(id: "%", label: "Prozent", second: ("min", "Kleinster Wert", { model.press(.minimum, .open) })) { model.press(.percent) },
         ]
     }
 
     private var third: [Key] {
         [
             digit("1", "h", "Stunden", .unit("h")), digit("2", "kg", "Kilogramm", .unit("kg")), digit("3", "kWh", "Kilowattstunden", .unit("kWh")),
-            Key(id: "−", label: "minus") { model.press(.operation(.subtract)) },
-            Key(id: "Abc", label: "Als Text eingeben") { model.openText() },
+            Key(id: "−", label: "minus", second: ("abr.", "Abrunden", { model.press(.roundDown, .open) })) { model.press(.operation(.subtract)) },
+            Key(id: "Abc", label: "Als Text eingeben", second: ("max", "Größter Wert", { model.press(.maximum, .open) })) { model.openText() },
         ]
     }
 
@@ -80,7 +80,7 @@ struct Keypad: View {
             digit("0", "Stk", "Stück", .unit("Stk")), digit(",", "€/m²", "Euro pro Quadratmeter", .unit("€/m²")),
             Key(id: "Ebene", symbol: model.secondLayer ? "shift.fill" : "shift", label: "Zweite Ebene") { model.secondLayer.toggle() },
             Key(id: "+", label: "plus", second: ("aufr.", "Aufrunden", { model.press(.roundUp, .open) })) { model.press(.operation(.add)) },
-            Key(id: "↵", symbol: "return", style: .main, label: "Neue Zeile") { model.edit { $0.newLine() } },
+            Key(id: "↵", symbol: "return", style: .main, label: "Neue Zeile", second: ("a;b", "Nächster Wert in der Klammer", { model.press(.separator) })) { model.edit { $0.newLine() } },
         ]
     }
 }
@@ -94,6 +94,8 @@ private struct KeyView: View {
 
     private enum Mode { case tap, second, cursor }
     @State private var mode: Mode?
+    /// Falls back by itself when the system cancels a touch, `onEnded` stays silent then.
+    @GestureState private var isTouched = false
     @State private var holding: Task<Void, Never>?
     @State private var cursorStart = 0
     @State private var startX = 0.0
@@ -103,17 +105,20 @@ private struct KeyView: View {
     var body: some View {
         cap
             .gesture(press)
+            .onChange(of: isTouched) { if !isTouched, mode != nil { holding?.cancel(); mode = nil } }
             .hoverEffect()
             .sensoryFeedback(trigger: mode) { old, new in feedback(old, new) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(shiftedKey?.label ?? key.label)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { run(shifted: shifted) }
+            .accessibilityAction { run() }
             .accessibilityActions { if let small = key.second, !shifted { Button(small.label, action: small.action) } }
     }
 
     private var cap: some View {
         face
+            // The label changes with the layer. A touch on it would be cancelled, one on the key goes on.
+            .allowsHitTesting(false)
             .lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(key.style == .main ? Color(uiColor: .systemBackground) : Color.primary)
             .frame(maxWidth: .infinity, minHeight: KeySize.height, maxHeight: KeySize.height)
@@ -124,14 +129,16 @@ private struct KeyView: View {
             .contentShape(.capsule)
     }
 
-    @ViewBuilder private var face: some View {
-        if let second = shiftedKey {
-            Text(second.text).font(.system(second.text.count > 2 ? KeySize.word : KeySize.main, design: .rounded))
-        } else {
+    private var face: some View {
+        ZStack {
+            if let second = key.second {
+                Text(second.text).font(.system(second.text.count > 2 ? KeySize.word : KeySize.main, design: .rounded)).opacity(shifted ? 1 : 0)
+            }
             VStack(spacing: 0) {
-                if let small = key.second { Text(small.text).font(.system(size: KeySize.hint, design: .rounded)).foregroundStyle(.secondary) }
+                if let small = key.second { Text(small.text).font(.system(size: KeySize.hint, design: .rounded)).foregroundStyle(key.style == .main ? AnyShapeStyle(Color(uiColor: .systemBackground).opacity(0.8)) : AnyShapeStyle(.secondary)) }
                 main.offset(y: mode == .second ? 8 : 0).opacity(mode == .second ? 0.3 : 1)
             }
+            .opacity(shiftedKey == nil ? 1 : 0)
         }
     }
 
@@ -145,8 +152,9 @@ private struct KeyView: View {
         return new == .second || new == .cursor ? .selection : nil
     }
 
-    private func run(shifted: Bool) {
-        if shifted, let second = key.second { second.action() } else { key.action() }
+    /// Asks the model, because the next key may be hit before the pad has drawn the new layer.
+    private func run() {
+        if model.secondLayer, let second = key.second { second.action() } else { key.action() }
     }
 
     private var fill: AnyShapeStyle {
@@ -159,6 +167,7 @@ private struct KeyView: View {
 
     private var press: some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($isTouched) { _, touched, _ in touched = true }
             .onChanged { drag in
                 let moved = drag.translation
                 if mode == nil {
@@ -173,7 +182,7 @@ private struct KeyView: View {
                 case .cursor:
                     let target = cursorStart + Int(((moved.width - startX) / 12).rounded())
                     if target != model.editor.cursor { model.edit { $0.moveCursor(to: target) } }
-                case .tap where key.second != nil && !shifted && moved.height > 16 && moved.height > abs(moved.width): mode = .second
+                case .tap where key.second != nil && !model.secondLayer && moved.height > 16 && moved.height > abs(moved.width): mode = .second
                 case .second where moved.height < 8: mode = .tap
                 default: break
                 }
@@ -184,7 +193,7 @@ private struct KeyView: View {
                 mode = nil
                 switch finished {
                 case .second: key.second?.action()
-                case .tap where abs(drag.translation.width) < 40 && drag.translation.height > -40: run(shifted: shifted)
+                case .tap where abs(drag.translation.width) < 40 && drag.translation.height > -40: run()
                 default: break
                 }
             }

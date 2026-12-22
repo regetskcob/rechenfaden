@@ -14,14 +14,33 @@ public enum Atom: Codable, Hashable, Sendable {
     case reference(UUID)
     case unit(String)
     case percent, squared, root, roundUp, open, close
+    case roundDown, round, minimum, maximum
+    /// Between the values of a function: max(Bedarf; 3).
+    case separator
+    /// A value from another sheet, by the identity of its `Import`.
+    case external(UUID)
 
     public var isDigit: Bool { if case .digit = self { true } else { false } }
     public var isUnit: Bool { if case .unit = self { true } else { false } }
     public var isOperation: Bool { if case .operation = self { true } else { false } }
+    public var imported: UUID? { if case .external(let id) = self { id } else { nil } }
     public var referenced: UUID? { if case .reference(let id) = self { id } else { nil } }
 
     /// An operand has to follow this atom.
-    public var expectsOperand: Bool { isOperation || self == .open || self == .root || self == .roundUp }
+    public var expectsOperand: Bool { isOperation || self == .open || self == .root || self == .separator || isFunction }
+    public var isFunction: Bool { functionName != nil }
+
+    /// Functions stand in front of a bracket.
+    public var functionName: String? {
+        switch self {
+        case .roundUp: "aufrunden"
+        case .roundDown: "abrunden"
+        case .round: "runden"
+        case .minimum: "min"
+        case .maximum: "max"
+        default: nil
+        }
+    }
 
     public static func digits(_ text: String) -> [Atom] { text.map { .digit(String($0)) } }
 
@@ -54,6 +73,8 @@ public struct Line: Codable, Hashable, Identifiable, Sendable {
     public var endsGroup = false
     /// See `SourceTint`. Kept in the file, so a line does not change its color when others come and go.
     public var tint: Int?
+    /// The unit the user wants to see the result in. Calculating goes on in base units.
+    public var unit: String?
 
     public init(id: UUID = UUID(), name: String = "", atoms: [Atom] = [], position: CardPosition? = nil, isCollapsed: Bool = false) {
         self.id = id; self.name = name; self.atoms = atoms; self.position = position; self.isCollapsed = isCollapsed
@@ -69,11 +90,13 @@ public struct Line: Codable, Hashable, Identifiable, Sendable {
         isCollapsed = try c.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
         endsGroup = try c.decodeIfPresent(Bool.self, forKey: .endsGroup) ?? false
         tint = try c.decodeIfPresent(Int.self, forKey: .tint).map { max(0, $0) }
+        unit = try c.decodeIfPresent(String.self, forKey: .unit)
     }
 
     /// A name without a calculation structures the sheet, like "Einkaufszettel".
     public var isHeading: Bool { !name.isEmpty && atoms.isEmpty }
     public var isBlank: Bool { name.isEmpty && atoms.isEmpty }
+    public var imports: [UUID] { atoms.compactMap(\.imported) }
     public var references: [UUID] {
         var seen = Set<UUID>()
         return atoms.compactMap(\.referenced).filter { seen.insert($0).inserted }
@@ -87,6 +110,10 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
     public var modified: Date
     /// The line that stays in view below all others, usually the total. May name a line that is gone.
     public var pinned: UUID?
+    /// A sheet to start new ones from.
+    public var isTemplate = false
+    /// Values from other sheets.
+    public var imports: [Import] = []
 
     public init(id: UUID = UUID(), title: String, lines: [Line] = [Line()], modified: Date = .now, pinned: UUID? = nil) {
         self.id = id; self.title = title; self.lines = lines; self.modified = modified; self.pinned = pinned
@@ -100,6 +127,23 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
         lines = try c.decode([Line].self, forKey: .lines)
         modified = try c.decodeIfPresent(Date.self, forKey: .modified) ?? .now
         pinned = try c.decodeIfPresent(UUID.self, forKey: .pinned)
+        isTemplate = try c.decodeIfPresent(Bool.self, forKey: .isTemplate) ?? false
+        imports = try c.decodeIfPresent([Import].self, forKey: .imports) ?? []
+    }
+
+    public func imported(_ id: UUID) -> Import? { imports.first { $0.id == id } }
+
+    /// The same calculation as a sheet of its own. Every line gets a new identity, and references follow.
+    public func copy(title: String, isTemplate: Bool = false) -> Sheet {
+        let ids = Dictionary(lines.map { ($0.id, UUID()) }) { first, _ in first }
+        var copy = self
+        copy.id = UUID(); copy.title = title; copy.isTemplate = isTemplate; copy.modified = .now
+        copy.pinned = pinned.flatMap { ids[$0] }
+        for row in copy.lines.indices {
+            copy.lines[row].id = ids[lines[row].id] ?? UUID()
+            copy.lines[row].atoms = lines[row].atoms.map { atom in atom.referenced.flatMap { ids[$0] }.map(Atom.reference) ?? atom }
+        }
+        return copy
     }
 
     public func line(_ id: UUID) -> Line? { lines.first { $0.id == id } }
@@ -219,11 +263,26 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
         return ends.last { evaluator.result($0).quantity?.unitText == "€" } ?? ends.last
     }
 
-    /// Plain text for sharing.
-    public func plainText() -> String {
+    /// What to share: everything, or one group with its heading.
+    public func excerpt(_ heading: UUID?) -> [Line] {
+        guard let heading, let line = line(heading) else { return lines.filter { !$0.isBlank } }
+        return [line] + group(of: heading)
+    }
+
+    /// The groups with what they come to, for the front page of a long calculation. Amounts of money are what counts, if there are any.
+    /// They are listed, not added up: a group may hold a net and a gross amount.
+    public func overview(_ evaluator: Evaluator) -> [(heading: Line, results: [Line])] {
+        let groups = lines.filter(\.isHeading).map { heading in (heading: heading, results: outcomes(of: heading.id).filter { evaluator.result($0.id).quantity != nil }) }
+        let money = groups.map { group in (heading: group.heading, results: group.results.filter { evaluator.result($0.id).quantity?.unitText == "€" }) }.filter { !$0.results.isEmpty }
+        return money.isEmpty ? groups.filter { !$0.results.isEmpty } : money
+    }
+
+    /// Plain text for sharing. Without the steps, only names and results remain.
+    public func plainText(group: UUID? = nil, showsSteps: Bool = true) -> String {
         let evaluator = Evaluator(self)
-        let rows = lines.filter { !$0.isBlank }.map { line in
+        let rows = excerpt(group).map { line in
             if line.isHeading { return "\n" + line.name }
+            if !showsSteps { return name(of: line.id) + ": " + (evaluator.result(line.id).error ?? evaluator.text(line.id)) }
             let expression = expressionText(line.atoms), result = evaluator.text(line.id)
             let head = line.name.isEmpty ? "" : line.name + ": "
             return head + (expression == result || result.isEmpty ? expression : expression + " = " + result)
@@ -241,7 +300,9 @@ public struct Sheet: Codable, Hashable, Identifiable, Sendable {
             case .percent: " %"
             case .squared: "²"
             case .root: "√"
-            case .roundUp: "aufrunden"
+            case .roundUp, .roundDown, .round, .minimum, .maximum: atom.functionName ?? ""
+            case .separator: "; "
+            case .external(let id): imported(id)?.name ?? "Unbekannt"
             case .open: "("
             case .close: ")"
             }

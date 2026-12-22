@@ -34,7 +34,7 @@ public struct SyncBook: Codable, Sendable {
             return [.put(remote, replacing: twin?.id)]
         }
         if local.sameContent(as: remote) {
-            let looksTheSame = local.lines == remote.lines && local.pinned == remote.pinned
+            let looksTheSame = local.lines == remote.lines && local.pinned == remote.pinned && local.isTemplate == remote.isTemplate
             guard !looksTheSame, local.modified > remote.modified else { return looksTheSame ? [] : [.put(remote, replacing: local.id)] }
             return [.send(local.id)]
         }
@@ -70,14 +70,17 @@ public struct SyncBook: Codable, Sendable {
 extension Sheet {
     /// Same title and calculation. Folded groups, colours and places of cards do not count.
     func sameContent(as other: Sheet) -> Bool {
-        title == other.title && lines.count == other.lines.count && zip(lines, other.lines).allSatisfy {
-            $0.id == $1.id && $0.name == $1.name && $0.atoms == $1.atoms && $0.endsGroup == $1.endsGroup
+        title == other.title && isTemplate == other.isTemplate && links == other.links && lines.count == other.lines.count && zip(lines, other.lines).allSatisfy {
+            $0.id == $1.id && $0.name == $1.name && $0.atoms == $1.atoms && $0.unit == $1.unit && $0.endsGroup == $1.endsGroup
         }
     }
 
+    /// Where values from other sheets come from. The values themselves follow on every device.
+    private var links: [UUID: [UUID?]] { Dictionary(usedImports.map { ($0.id, [$0.sheet, $0.line]) }) { first, _ in first } }
+
     /// Reads the same, even if it was created separately.
     func reads(like other: Sheet) -> Bool {
-        title == other.title && lines.count == other.lines.count && zip(lines, other.lines).allSatisfy {
+        title == other.title && isTemplate == other.isTemplate && lines.count == other.lines.count && zip(lines, other.lines).allSatisfy {
             $0.name == $1.name && expressionText($0.atoms) == other.expressionText($1.atoms)
         }
     }

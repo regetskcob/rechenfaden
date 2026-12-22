@@ -111,7 +111,7 @@ private struct TextEntryView: View {
     private var examples: [String] {
         let evaluator = model.evaluator
         let money = model.sheet.lines.last { !$0.name.isEmpty && evaluator.result($0.id).quantity?.unitText == "€" }
-        return (money.map { ["19 % auf \($0.name)", "Rabatt: 5 % von \($0.name)"] } ?? []) + ["3 Stunden mal 45 €/h", "aufrunden(46 / 4)"]
+        return (money.map { ["19 % auf \($0.name)", "Rabatt: 5 % von \($0.name)"] } ?? []) + ["3 Stunden mal 45 €/h", "aufrunden(46 / 4)", "max(2; 46 / 4)", "runden(10 € / 3; 2)"]
     }
 }
 
@@ -129,7 +129,7 @@ private struct KnobView: View {
     var body: some View {
         if let knob = model.knob, let line = model.sheet.line(knob.line) {
             VStack(spacing: 6) {
-                if let target = knob.target { header(knob, target) ; CurveView(points: model.curve, x: model.knobValue, maximum: knob.maximum, dimensions: model.evaluator.result(target).quantity?.dimensions ?? [:]) }
+                if let target = knob.target { header(knob, target) ; CurveView(points: model.curve, x: model.knobValue, maximum: knob.maximum) { model.evaluator.text(Quantity($0, model.evaluator.result(target).quantity?.dimensions ?? [:]), like: target) } }
                 Slider(
                     value: Binding(get: { min(model.knobValue, knob.maximum) }, set: { model.turnKnob(to: $0) }), in: 0...knob.maximum
                 ) { Text(label(line, knob)) } onEditingChanged: { if !$0 { model.releaseKnob() } }
@@ -171,10 +171,10 @@ private struct KnobView: View {
             }
             Spacer()
             if let now = outcome.quantity, let before = knob.baseline, abs(now.value - before) > 1e-9 {
-                let change = Quantity(abs(now.value - before), now.dimensions, isPercent: now.isPercent).text
+                let change = model.evaluator.text(Quantity(abs(now.value - before), now.dimensions, isPercent: now.isPercent), like: target)
                 Text((now.value > before ? "+" : "−") + change).font(.system(.subheadline, design: .rounded)).foregroundStyle(.secondary)
             }
-            Text(outcome.error ?? outcome.text).font(.system(.title3, design: .rounded, weight: .semibold)).monospacedDigit()
+            Text(outcome.error ?? model.evaluator.text(target)).font(.system(.title3, design: .rounded, weight: .semibold)).monospacedDigit()
                 .contentTransition(.numericText())
         }
     }
@@ -185,7 +185,7 @@ private struct CurveView: View {
     let points: [SheetEditor.CurvePoint]
     let x: Double
     let maximum: Double
-    let dimensions: [String: Double]
+    let label: (Double) -> String
     /// Half a slider thumb, so the dot stands exactly above it.
     private let inset = 16.0
 
@@ -212,7 +212,7 @@ private struct CurveView: View {
         }
         .frame(height: 64)
         .overlay(alignment: .topLeading) {
-            Text(Quantity(high, dimensions).text).font(.caption2).foregroundStyle(.secondary).padding(.leading, inset)
+            Text(label(high)).font(.caption2).foregroundStyle(.secondary).padding(.leading, inset)
         }
         .accessibilityHidden(true)
     }

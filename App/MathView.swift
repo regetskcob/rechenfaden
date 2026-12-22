@@ -46,6 +46,18 @@ struct MathView: View {
             .padding(.horizontal, 2)
         )
         case .ceiling(let inner): AnyView(Fence(kind: .ceiling) { view(inner) })
+        case .floor(let inner): AnyView(Fence(kind: .floor) { view(inner) })
+        case .call(let name, let values): AnyView(HStack(alignment: .mathAxis, spacing: 0) {
+            Text(name)
+            Fence(kind: .round) {
+                HStack(alignment: .mathAxis, spacing: 0) {
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        if index > 0 { Text(";\u{2009}") }
+                        view(value)
+                    }
+                }
+            }
+        })
         case .brackets(let inner): AnyView(Fence(kind: .round) { view(inner) })
         case .root(let inner): AnyView(Fence(kind: .root) { view(inner) })
         case .square(let inner): AnyView(HStack(alignment: .top, spacing: 0) { view(inner); Text("2").modifier(Raised()) })
@@ -58,6 +70,8 @@ struct MathView: View {
         if atom.isDigit { ExpressionView(line: line, compact: true, only: range) } else if let source = atom.referenced {
             Text(model.sheet.name(of: source)).italic()
                 .foregroundStyle((model.sheet.line(source)?.color ?? .accentColor).mix(with: .primary, by: 0.35))
+        } else if atom.imported != nil {
+            Text("↗\u{2009}" + model.sheet.expressionText([atom])).italic().foregroundStyle(Color.accentColor.mix(with: .primary, by: 0.35))
         } else {
             Text(model.sheet.expressionText([atom]).replacingOccurrences(of: " ", with: "\u{2009}"))
         }
@@ -79,7 +93,7 @@ private nonisolated extension VerticalAlignment {
 
 /// Brackets as tall as what they hold.
 private struct Fence<Content: View>: View {
-    enum Kind { case ceiling, round, root }
+    enum Kind { case ceiling, floor, round, root }
     let kind: Kind
     @ViewBuilder let content: Content
     @Environment(\.mathSize) private var size
@@ -87,7 +101,7 @@ private struct Fence<Content: View>: View {
     var body: some View {
         content
             .padding(.leading, size * (kind == .root ? 0.7 : 0.4)).padding(.trailing, size * (kind == .root ? 0.15 : 0.4))
-            .padding(.top, kind == .round ? 0 : 2)
+            .padding(.top, kind == .round || kind == .floor ? 0 : 2).padding(.bottom, kind == .floor ? 2 : 0)
             .overlay { FenceShape(kind: kind, size: size).stroke(.primary, style: StrokeStyle(lineWidth: max(0.8, size / 14), lineCap: .round, lineJoin: .round)).allowsHitTesting(false) }
     }
 
@@ -101,6 +115,9 @@ private struct Fence<Content: View>: View {
             case .ceiling:
                 p.addLines([CGPoint(x: r.minX + far, y: r.minY), CGPoint(x: r.minX + near, y: r.minY), CGPoint(x: r.minX + near, y: r.maxY)])
                 p.addLines([CGPoint(x: r.maxX - far, y: r.minY), CGPoint(x: r.maxX - near, y: r.minY), CGPoint(x: r.maxX - near, y: r.maxY)])
+            case .floor:
+                p.addLines([CGPoint(x: r.minX + far, y: r.maxY), CGPoint(x: r.minX + near, y: r.maxY), CGPoint(x: r.minX + near, y: r.minY)])
+                p.addLines([CGPoint(x: r.maxX - far, y: r.maxY), CGPoint(x: r.maxX - near, y: r.maxY), CGPoint(x: r.maxX - near, y: r.minY)])
             case .round:
                 p.move(to: CGPoint(x: r.minX + far, y: r.minY + 1))
                 p.addQuadCurve(to: CGPoint(x: r.minX + far, y: r.maxY - 1), control: CGPoint(x: r.minX - near, y: r.midY))

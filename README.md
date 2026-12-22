@@ -11,6 +11,11 @@ Ein Rechner für iPhone, iPad und Mac, in dem Zahlen Namen haben und miteinander
 - **Zettel und Fläche:** dieselbe Rechnung als Liste oder als Karten, die Fäden verbinden.
 - **An Zahlen ziehen:** Der Wert ändert sich beim Ziehen, eine Kurve zeigt, was das für das Ergebnis heißt.
 - **Einheiten:** m, m², €, €/m², h, kWh und mehr rechnen mit und passen auf, dass nichts Unpassendes addiert wird.
+- **Ergebnis in der passenden Einheit:** ob mm, cm oder m, entscheidet ein Menü, gerechnet wird gleich weiter.
+- **Runden und vergleichen:** aufrunden, abrunden, runden, min und max.
+- **Werte aus anderen Blättern:** Die Summe eines Blattes rechnet in einem anderen mit und bleibt aktuell.
+- **Vorlagen:** Blätter duplizieren oder als Vorlage sichern.
+- **Teilen** als PDF, Bild oder Text. Lange Rechnungen bekommen eine Übersicht mit den Ergebnissen jeder Gruppe.
 - **Gruppen:** Lange Rechnungen lassen sich gliedern und zuklappen.
 - **Formeln** wahlweise einfach oder mathematisch mit Bruchstrichen.
 - **Rechnung beschreiben:** Apples Sprachmodell auf dem Gerät schlägt einen Rechenweg vor. Gerechnet wird immer in der App.
@@ -20,7 +25,7 @@ Ein Rechner für iPhone, iPad und Mac, in dem Zahlen Namen haben und miteinander
 
 ## Stand
 
-Version 0.1.0, noch nicht im App Store. Dort soll die App kostenlos erscheinen. Der Abgleich über iCloud ist gebaut, aber noch abgeschaltet und nicht mit echten Geräten erprobt.
+Version 0.2.0, noch nicht im App Store. Dort soll die App kostenlos erscheinen. Der Abgleich über iCloud ist gebaut, aber noch abgeschaltet und nicht mit echten Geräten erprobt.
 
 ## Bauen
 
