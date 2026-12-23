@@ -76,6 +76,35 @@ wb_load_conf() {
       if [ -d "$dir" ]; then WB_FORMAT_PATHS="${WB_FORMAT_PATHS:+$WB_FORMAT_PATHS }$dir"; fi
     done
   fi
+  wb_use_flutter
+}
+
+# The Flutter version the project's CI pins (flutter-version in its workflows,
+# ci.yml/ci.yaml first); empty without a pin.
+wb_flutter_pin() {
+  [ -f pubspec.yaml ] && [ -d .github/workflows ] || return 0
+  { cat .github/workflows/ci.y*ml .github/workflows/*.y*ml 2>/dev/null || true; } |
+    sed -nE "s/^[[:space:]]*flutter-version:[[:space:]]*[\"']?([0-9]+\.[0-9]+\.[0-9]+)[\"']?[[:space:]]*(#.*)?\$/\1/p" | awk 'NR == 1'
+}
+
+# Puts that version from ~/flutter/<version> first in the PATH: another one
+# formats and analyzes differently, and the CI fails on what was green here.
+wb_use_flutter() {
+  [ -z "${CI:-}" ] || return 0
+  local pin
+  pin=$(wb_flutter_pin)
+  if [ -n "$pin" ] && [ -x "$HOME/flutter/$pin/bin/flutter" ]; then PATH="$HOME/flutter/$pin/bin:$PATH"; fi
+}
+
+# Says when the pinned version is not installed; checks and builds then run
+# with whatever is in the PATH.
+wb_flutter_check() {
+  [ -z "${CI:-}" ] || return 0
+  local pin
+  pin=$(wb_flutter_pin)
+  if [ -n "$pin" ] && [ ! -x "$HOME/flutter/$pin/bin/flutter" ]; then
+    warn "the CI uses Flutter $pin, which is not in ~/flutter – results may differ. Install: git clone --depth 1 -b $pin https://github.com/flutter/flutter.git ~/flutter/$pin"
+  fi
 }
 
 # Whether the project defined the hook function $1 in its conf.
@@ -143,6 +172,7 @@ wb_verify() {
     if ! $quick || [ "$WB_CI_VERIFY" = quick ]; then wb_stamp_verified; fi
     return 0
   fi
+  wb_flutter_check
   say "Dependencies"
   flutter pub get >/dev/null
   if [ -f l10n.yaml ]; then
@@ -250,7 +280,27 @@ wb_mark_stamped() {
 }
 
 # Pushes (arguments as for git push), then marks the pushed HEAD (wb_mark_stamped).
+#
+# A HEAD that verify has not checked is checked first, and nothing is pushed
+# when that fails: a red CI run costs more than the wait here. --no-verify
+# pushes unchecked (the CI then runs in full), also past a pre-push hook.
 wb_push() {
+  local arg check=true
+  for arg in "$@"; do
+    case "$arg" in --no-verify | --delete | -d | --tags | --dry-run | -n) check=false ;; esac
+  done
+  if $check && [ "$(cat "$(wb_stamp_file)" 2>/dev/null)" != "$(git rev-parse HEAD)" ]; then
+    [ -z "$(git status --porcelain --untracked-files=all)" ] ||
+      die "uncommitted changes – verify would check something else than the commit; commit or stash them first (or push --no-verify, the CI then runs in full)"
+    local mode=()
+    if [ "${WB_CI_VERIFY:-full}" = quick ]; then mode=(--quick); fi
+    say "$(git rev-parse --short HEAD) is not verified yet – checking before the push"
+    # In a process of its own: behind || bash ignores set -e in functions, and a
+    # failed step of wb_verify would pass.
+    local entry="$WB_HOME/bin/werkbank"
+    if [ -x tool/release.sh ]; then entry=tool/release.sh; fi
+    "$entry" verify ${mode[@]+"${mode[@]}"} || die "verify failed – nothing was pushed"
+  fi
   git push "$@"
   wb_mark_stamped "$(git rev-parse HEAD)"
 }
@@ -304,23 +354,66 @@ wb_push_tag() {
 # ---------------------------------------------------------------------------
 # Version
 
+# Version of the app, x.y.z+build. The name stands in pubspec.yaml (project.yml
+# for native apps). The build number is the number of commits up to HEAD
+# (wb_counts_builds) unless the file still has one of its own.
 wb_version() {
   local v
   if wb_is_native; then
     # The first of each is the app's; further targets may override them.
     v=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9.]*\).*/\1/p' project.yml | head -1)
     [ -n "$v" ] || die "no MARKETING_VERSION in project.yml"
-    v="$v+$(sed -n 's/^ *CURRENT_PROJECT_VERSION: *"\{0,1\}\([0-9]*\).*/\1/p' project.yml | head -1)"
   else
     v=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
     [ -n "$v" ] || die "no version in pubspec.yaml"
   fi
   case "${1:-}" in
-    name) echo "${v%%+*}" ;;
-    build) [[ "$v" == *+* ]] && echo "${v##*+}" || echo "" ;;
-    "") echo "$v" ;;
+    name) echo "${v%%+*}"; return ;;
+    build | "") ;;
     *) die "werkbank version [name|build]" ;;
   esac
+  if wb_counts_builds; then
+    local n
+    n=$(wb_commit_build) || exit 1
+    v="$v+$n"
+  elif wb_is_native; then
+    v="$v+$(wb_native_build)"
+  fi
+  if [ "${1:-}" = build ]; then echo "${v##*+}"; else echo "$v"; fi
+}
+
+wb_native_build() { sed -n 's/^ *CURRENT_PROJECT_VERSION: *"\{0,1\}\([0-9]*\).*/\1/p' project.yml | head -1; }
+
+# Whether the build number comes from the commits: pubspec.yaml has a version
+# without +build, project.yml has CURRENT_PROJECT_VERSION "0" (Xcode needs one).
+wb_counts_builds() {
+  if wb_is_native; then
+    [ "$(wb_native_build)" = 0 ]
+  else
+    [ -f pubspec.yaml ] && ! grep -qE '^version: *[^ ]+\+' pubspec.yaml
+  fi
+}
+
+# Commits up to HEAD: grows with every merge, nobody has to raise it. WB_BUILD
+# sets another number, to upload the same commit a second time.
+wb_commit_build() {
+  if [ -n "${WB_BUILD:-}" ]; then
+    [[ "$WB_BUILD" =~ ^[1-9][0-9]*$ ]] || die "WB_BUILD must be a number, not $WB_BUILD"
+    echo "$WB_BUILD"
+    return
+  fi
+  [ "$(git rev-parse --is-shallow-repository)" = false ] || die "shallow clone – the build number counts all commits (git fetch --unshallow, in a workflow fetch-depth: 0)"
+  git rev-list --count HEAD
+}
+
+# --build-number=<n> for flutter build (flutter-tvos, flutter-watchos), nothing
+# while pubspec.yaml still has its own number. Project scripts and hooks that
+# build themselves pass it on: flutter build macos --release $(wb_build_args)
+wb_build_args() {
+  local n
+  wb_counts_builds || return 0
+  n=$(wb_commit_build) || exit 1
+  echo "--build-number=$n"
 }
 
 # ---------------------------------------------------------------------------
@@ -406,6 +499,10 @@ wb_android() {
     args=($(android_args))
   fi
   wb_notes_reminder
+  wb_flutter_check
+  local number
+  number=$(wb_build_args) || exit 1
+  if [ -n "$number" ]; then args+=("$number"); fi
   say "App Bundle $(wb_version)"
   flutter build appbundle --release ${args[@]+"${args[@]}"} "$@"
   local aab=build/app/outputs/bundle/release/app-release.aab
@@ -417,6 +514,50 @@ wb_android() {
   mkdir -p build/release
   cp "$aab" "$out"
   say "Signed bundle: $out"
+}
+
+# App Store archive of a native app (project.yml): scheme $1 for platform $2,
+# --upload sends it to App Store Connect. The build number goes to every target
+# on the command line, so app and extensions always agree.
+wb_archive() {
+  local scheme=${1:-} platform=${2:-} upload=false dest
+  wb_is_native || die "werkbank archive is for native apps (project.yml); Flutter apps: android, ios"
+  case "$platform" in
+    ios) dest=iOS ;;
+    macos) dest=macOS ;;
+    tvos) dest=tvOS ;;
+    watchos) dest=watchOS ;;
+    visionos) dest=visionOS ;;
+    *) die "werkbank archive <scheme> ios|macos|tvos|watchos|visionos [--upload]" ;;
+  esac
+  case "${3:-}" in "") ;; --upload) upload=true ;; *) die "werkbank archive <scheme> <platform> [--upload]" ;; esac
+  [ -z "$(git status --porcelain)" ] || die "uncommitted changes – the build number would name a commit that is not what gets built"
+  if $upload; then (WB_NO_CLIPBOARD=1 wb_store_notes >/dev/null) || die "release texts incomplete (werkbank notes)"; fi
+  local number version project archive auth=() key built plist
+  number=$(wb_version build) || exit 1
+  version=$(wb_version) || exit 1
+  xcodegen generate --quiet
+  project=$(find . -maxdepth 1 -name '*.xcodeproj' | head -1)
+  [ -n "$project" ] || die "no Xcode project – xcodegen generate made none"
+  if [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ]; then
+    key=$(wb_asc_key) || exit 1
+    auth=(-authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  fi
+  archive="build/release/$scheme-$platform-$version.xcarchive"
+  rm -rf "$archive"
+  say "Archive $scheme $platform $version"
+  xcodebuild -project "$project" -scheme "$scheme" -configuration Release -destination "generic/platform=$dest" \
+    -archivePath "$archive" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} -quiet \
+    "CURRENT_PROJECT_VERSION=$number" archive || die "xcodebuild archive failed"
+  plist="$archive/Info.plist"
+  built=$(python3 -c 'import plistlib, sys; print(plistlib.load(open(sys.argv[1], "rb"))["ApplicationProperties"]["CFBundleVersion"])' "$plist") ||
+    die "$plist has no build number – is $scheme an app?"
+  [ "$built" = "$number" ] || die "the archive is build $built, not $number – do the Info.plists use \$(CURRENT_PROJECT_VERSION)?"
+  say "Archive: $archive"
+  if $upload; then
+    wb_upload_apple "$archive"
+    wb_testflight_release
+  fi
 }
 
 # Runs a command, shows its output and keeps it in file $1. Call it in a
@@ -498,6 +639,10 @@ wb_ios() {
     args=($(ios_args))
   fi
   wb_notes_reminder
+  wb_flutter_check
+  local number
+  number=$(wb_build_args) || exit 1
+  if [ -n "$number" ]; then args+=("$number"); fi
   say "IPA $(wb_version)"
   # The archive too: after a failed build an old one must not pass for the new.
   rm -rf build/ios/ipa build/ios/archive
@@ -573,6 +718,28 @@ wb_asc_key() {
 # ---------------------------------------------------------------------------
 # Store texts and uploads (STANDARD.md "Release-Texte")
 
+# Files of the release texts. Where the build number counts commits, nobody
+# knows it while writing, so the files carry none and always hold the text of
+# the next build; texts of builds with a number in the file name keep it.
+wb_whats_new_file() {
+  local file="store/ios/testflight/whats_new_$1_$2.txt"
+  if [ ! -f "$file" ] && wb_counts_builds; then file="store/ios/testflight/whats_new_$2.txt"; fi
+  echo "$file"
+}
+wb_play_notes_file() {
+  local file="store/android/play-notes-$1.txt"
+  if [ ! -f "$file" ] && wb_counts_builds; then file="store/android/play-notes.txt"; fi
+  echo "$file"
+}
+
+# Whether file $1 without a build number is unchanged since tag $2, so the
+# testers of that build have read it already.
+wb_notes_outdated() {
+  [ -n "$2" ] || return 1
+  case "${1##*/}" in whats_new_[0-9]* | play-notes-*) return 1 ;; esac
+  git cat-file -e "$2:$1" 2>/dev/null && git diff --quiet "$2" -- "$1"
+}
+
 # Release texts of build $1 (default: the build number of pubspec.yaml):
 # TestFlight "What to test" per language and the Play release notes as one
 # block for the Play Console. Fails when one is missing, still a draft, or
@@ -583,10 +750,11 @@ wb_store_notes() {
   if [ "${1:-}" = --draft ]; then draft=true; shift; fi
   local build=${1:-$(wb_version build)} lang file play missing=0
   [ -n "$build" ] || die "no build number in pubspec.yaml (version: 1.2.3+45)"
-  play="store/android/play-notes-$build.txt"
+  play=$(wb_play_notes_file "$build")
+  local since
+  since=$(git describe --tags --abbrev=0 --match "${WB_APP_TAG_PREFIX}*" 2>/dev/null || true)
   if $draft; then
-    local since changes
-    since=$(git describe --tags --abbrev=0 --match "${WB_APP_TAG_PREFIX}*" 2>/dev/null || true)
+    local changes
     # A GitHub merge has the pull request title as first body line, else the subject counts.
     changes=$({ git log --first-parent --merges --format='%s%x1f%b%x1e' ${since:+"$since..HEAD"} 2>/dev/null || true; } |
       awk 'BEGIN { RS = "\x1e"; FS = "\x1f" } { sub(/^\n+/, ""); if ($0 == "") next; split($2, body, "\n");
@@ -600,13 +768,13 @@ wb_store_notes() {
       if [ -n "$section" ]; then grep -E '^- ' <<<"$section" || echo "$changes"; else echo "$changes"; fi
     }
     for lang in $WB_STORE_LANGS; do
-      file="store/ios/testflight/whats_new_${build}_$lang.txt"
-      [ -f "$file" ] && continue
+      file=$(wb_whats_new_file "$build" "$lang")
+      [ -f "$file" ] && ! wb_notes_outdated "$file" "$since" && continue
       mkdir -p "$(dirname "$file")"
       printf 'ENTWURF – kürzen und für Tester formulieren, dann diese Zeile löschen.\n\n%s\n' "$(lang_changes "$lang")" >"$file"
       say "Draft: $file"
     done
-    if ! wb_is_native && [ ! -f "$play" ]; then
+    if ! wb_is_native && { [ ! -f "$play" ] || wb_notes_outdated "$play" "$since"; }; then
       mkdir -p "$(dirname "$play")"
       for lang in $WB_STORE_LANGS; do
         printf '<%s>\nENTWURF – auf 500 Zeichen kürzen\n%s\n</%s>\n' "$lang" "$(lang_changes "$lang")" "$lang"
@@ -615,7 +783,7 @@ wb_store_notes() {
     fi
   fi
   for lang in $WB_STORE_LANGS; do
-    file="store/ios/testflight/whats_new_${build}_$lang.txt"
+    file=$(wb_whats_new_file "$build" "$lang")
     if [ ! -f "$file" ]; then
       warn "missing: $file"
       missing=1
@@ -625,6 +793,8 @@ wb_store_notes() {
     elif [ "$(wc -m <"$file")" -gt 4000 ]; then
       warn "$file is over 4000 characters (TestFlight)"
       missing=1
+    elif wb_notes_outdated "$file" "$since"; then
+      warn "$file is still the text of $since – new for this build? (werkbank notes --draft starts a new one)"
     fi
   done
   if wb_is_native; then
@@ -638,6 +808,8 @@ wb_store_notes() {
   elif ! python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import play_upload; play_upload.parse_notes(open(sys.argv[2]).read(), sys.argv[3].split())' \
     "$WB_LIB" "$play" "$WB_STORE_LANGS" >/dev/null; then
     missing=1
+  elif wb_notes_outdated "$play" "$since"; then
+    warn "$play is still the text of $since – new for this build?"
   fi
   [ "$missing" = 0 ] || die "release texts of build $build incomplete (werkbank notes --draft creates drafts)"
   say "Release texts of build $build complete"
@@ -652,8 +824,11 @@ wb_store_notes() {
 # Every store build makes sure its release texts exist: drafts for what is
 # missing, a loud warning while they are drafts. The upload refuses them then.
 wb_notes_reminder() {
-  if ! (WB_NO_CLIPBOARD=1 wb_store_notes --draft >/dev/null 2>&1); then
-    warn "release texts of build $(wb_version build) are missing or drafts – fill store/…/*$(wb_version build)*, check with: werkbank notes"
+  # Counted builds: no drafts here, they would change files the build comes from.
+  local args=(--draft)
+  if wb_counts_builds; then args=(); fi
+  if ! (WB_NO_CLIPBOARD=1 wb_store_notes ${args[@]+"${args[@]}"} >/dev/null 2>&1); then
+    warn "release texts of build $(wb_version build) are missing or drafts – see: werkbank notes"
   fi
 }
 
@@ -743,7 +918,7 @@ wb_upload_play() {
   [ -f "$aab" ] || die "$aab missing – werkbank android first"
   wb_check_signature "$aab"
   local notes
-  notes="store/android/play-notes-$(wb_version build).txt"
+  notes=$(wb_play_notes_file "$(wb_version build)")
   [ -f "$notes" ] || die "$notes missing – werkbank notes --draft"
   grep -q ENTWURF "$notes" && die "$notes is still a draft"
   # The same checks as werkbank notes: every store language, at most 500 characters each.
@@ -964,7 +1139,7 @@ wb_changelog() {
 wb_product_version() {
   local p=${1:?product} var file v
   var="WB_VERSION_FILE_$p"
-  if [ -z "${!var:-}" ] && wb_is_native; then wb_version; return; fi
+  if [ -z "${!var:-}" ] && { wb_is_native || [ -f pubspec.yaml ]; }; then wb_version; return; fi
   file=${!var:-pubspec.yaml}
   [ -f "$file" ] || die "version file $file of $p missing"
   v=$(sed -nE 's/^[[:space:]]*"?version"?:[[:space:]]*"?([^",[:space:]]+)"?.*/\1/p' "$file" | head -1)

@@ -1,3 +1,4 @@
+// dart format width=120
 // App-Flow: nimmt die Bildschirme einer App der Reihe nach auf und merkt sich, welcher
 // Bildschirm von welchem aus geöffnet wird. Aus den Bildern und dieser Liste baut
 // `werkbank app-flow` eine Flow-Seite (build/app_flow/index.html).
@@ -15,6 +16,10 @@
 //
 // Gilt die Regel „die App nur über ihre Oberfläche bedienen“: Fehlt ein Knopf, meldet
 // tap… false und der Ablauf geht weiter, statt abzubrechen.
+//
+// Flutter 3.50 meldet material.dart als veraltet. Der Ersatz material_ui ist nicht in jedem
+// Projekt eine Abhängigkeit, deshalb bleibt der Import und der Hinweis ist hier aus.
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -72,14 +77,7 @@ class AppFlow {
     assert(kFlowKinds.contains(kind), 'kind: $kind');
     await wait(800);
     await binding.takeScreenshot(id);
-    _screens.add({
-      'id': id,
-      'title': title,
-      'from': from ?? current,
-      'via': via,
-      'kind': kind,
-      'note': note,
-    });
+    _screens.add({'id': id, 'title': title, 'from': from ?? current, 'via': via, 'kind': kind, 'note': note});
     current = id;
     // ignore: avoid_print
     print('APPFLOW $id: ${texts().take(30).join(' | ')}');
@@ -104,8 +102,7 @@ class AppFlow {
     return true;
   }
 
-  Future<bool> tapText(String text, {int ms = 1200, bool long = false}) =>
-      tap(find.text(text), ms: ms, long: long);
+  Future<bool> tapText(String text, {int ms = 1200, bool long = false}) => tap(find.text(text), ms: ms, long: long);
   Future<bool> tapTextContaining(String text, {int ms = 1200}) => tap(find.textContaining(text), ms: ms);
   Future<bool> tapTooltip(String tooltip, {int ms = 1200, bool long = false}) =>
       tap(find.byTooltip(tooltip), ms: ms, long: long);

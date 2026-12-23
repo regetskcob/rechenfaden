@@ -4,7 +4,8 @@
 #   tool/release.sh verify             Ordner prüfen, dann tool/check.sh (Tests und Builds)
 #   tool/release.sh push [args]        git push, geprüften Commit auf GitHub vermerken
 #   tool/release.sh changelog [--draft] | notes [--draft]
-#   tool/release.sh upload-apple <xcarchive>
+#   tool/release.sh archive <Schema> <ios|macos|tvos> [--upload]   Store-Archiv, Build-Nummer = Commits
+#   tool/release.sh version | upload-apple <xcarchive>
 #   tool/release.sh asc [build] | asc --pull   Store-Texte abgleichen (STANDARD.md)
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
@@ -19,7 +20,9 @@ case "${1:-}" in
   layout) wb_layout ;;
   changelog) shift; wb_changelog "$@" ;;
   notes) shift; wb_store_notes "$@" ;;
+  version) shift; wb_version "$@" ;;
+  archive) shift; wb_archive "$@" ;;
   upload-apple) shift; wb_upload_apple "$@" ;;
   asc) shift; wb_asc "$@" ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

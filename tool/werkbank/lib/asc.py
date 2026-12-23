@@ -17,7 +17,8 @@ What it reads (every file optional; a missing one leaves that field alone):
                   email_address.txt, phone_number.txt, notes.txt    contact for both reviews
   testflight/description_<lang>.txt                                 TestFlight: beta app description
   testflight/feedback_email.txt                                     TestFlight: feedback address
-  testflight/whats_new_<build>_<lang>.txt                           TestFlight: "What to test"
+  testflight/whats_new_<lang>.txt                                   TestFlight: "What to test"
+                                                                    (whats_new_<build>_<lang>.txt goes first)
 
 With --build, that build gets its "What to test" on every platform it was uploaded
 for (iOS, macOS, tvOS, visionOS), and with --group each is added to that TestFlight
@@ -362,9 +363,10 @@ def main():
         raise SystemExit(f"error: build {a.build} is {bad[0]['attributes'].get('processingState')} in App Store Connect")
     texts = {}
     for lang in langs:
-        text = read(tf, f"whats_new_{a.build}_{lang}.txt")
+        # Counted build numbers: the file carries none (STANDARD.md, Version).
+        text = read(tf, f"whats_new_{a.build}_{lang}.txt") or read(tf, f"whats_new_{lang}.txt")
         if text is not None and len(text) > LIMITS["whatsNew"]:
-            raise SystemExit(f"error: whats_new_{a.build}_{lang}.txt has {len(text)} characters, TestFlight takes 4000")
+            raise SystemExit(f"error: the TestFlight text ({lang}) has {len(text)} characters, TestFlight takes 4000")
         texts[lang] = text
     groups = []
     if a.group:

@@ -16,7 +16,7 @@ settings:
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "7"
+    CURRENT_PROJECT_VERSION: "0"   # Build-Nummer = Zahl der Commits (tool/werkbank/STANDARD.md, Version)
 targets:
   Rechenfaden:
     type: application
