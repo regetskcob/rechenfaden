@@ -1,4 +1,4 @@
-Rechenfaden ist ein Rechenblatt für alles, was mehr als eine Zeile braucht: Terrasse, Bad, Stromkosten. Gib Zahlen Namen, verbinde sie und sieh sofort, was sich ändert, wenn du an einer Zahl ziehst.
+Rechenfaden ist ein Rechenblatt für alles, was mehr als eine Zeile braucht: Terrasse, Bad, Stromkosten. Gebt Zahlen Namen, verbindet sie und seht sofort, was sich ändert, wenn ihr an einer Zahl zieht.
 
 Zum Testen:
 • Ein Beispiel öffnen und an einer Zahl ziehen
@@ -6,6 +6,6 @@ Zum Testen:
 • Zeilen in der Liste ziehen, um sie zu sortieren oder zu verknüpfen
 • Auf iPad und Mac: Liste und Karten nebeneinander
 
-Gut zu wissen: Die App läuft ohne Konto und ohne Netz. Deine Blätter bleiben auf dem Gerät, einen Abgleich über iCloud gibt es noch nicht.
+Gut zu wissen: Die App läuft ohne Konto und ohne Netz. Eure Blätter bleiben auf dem Gerät, einen Abgleich über iCloud gibt es noch nicht.
 
 Feedback gerne per Screenshot direkt aus TestFlight oder an hi@kalkar-it.de.
