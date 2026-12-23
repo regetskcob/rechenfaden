@@ -1,0 +1,24 @@
+Rechenfaden ist ein Rechner für alles, was mehr als eine Zeile braucht: Wandfarbe, Terrasse, Bad, Stromkosten. Zahlen haben Namen und sind miteinander verbunden. Ändert sich eine, rechnet alles mit.
+
+ZETTEL UND FLÄCHE
+• Dieselbe Rechnung als Liste oder als Karten, die Fäden verbinden
+• Zieh an einer Zahl: Das Ergebnis ändert sich mit, eine Kurve zeigt den Verlauf
+• Lange Rechnungen in Gruppen gliedern und zuklappen
+
+RECHNEN MIT EINHEITEN
+• m, m², €, €/m², Stück, h, kWh und mehr
+• Die App passt auf, dass nichts Unpassendes addiert wird
+• Ergebnis in der Einheit, die du brauchst
+• Aufrunden, abrunden, runden, Minimum und Maximum
+
+BLÄTTER
+• Werte aus anderen Blättern übernehmen, sie bleiben aktuell
+• Blätter duplizieren oder als Vorlage sichern
+• Teilen als PDF, Bild oder Text
+• Beispiele von der Wandfarbe bis zum Einfamilienhaus
+
+RECHNUNG BESCHREIBEN
+Auf Geräten mit Apple Intelligence schlägt das Sprachmodell auf dem Gerät einen Rechenweg vor. Gerechnet wird immer in der App.
+
+OHNE KONTO, OHNE NETZ
+Deine Blätter bleiben auf dem Gerät. Keine Werbung, kein Tracking, keine Käufe. Der Quellcode ist offen (MIT-Lizenz).

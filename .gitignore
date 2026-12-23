@@ -9,6 +9,6 @@ xcuserdata/
 *.xcuserstate
 # erzeugt von XcodeGen aus project.yml
 Rechenfaden.xcodeproj/
-App/Info.plist
+Apps/App/Info.plist
 # eigenes Entwicklerteam
 Config/Local.xcconfig

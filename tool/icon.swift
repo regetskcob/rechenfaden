@@ -55,4 +55,4 @@ draw("21", at: NSPoint(x: 624, y: 307), size: 270, color: blue)
 NSGraphicsContext.restoreGraphicsState()
 // App icons must not have an alpha channel.
 let jpeg = NSBitmapImageRep(data: rep.representation(using: .jpeg, properties: [.compressionFactor: 1])!)!
-try jpeg.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "App/Assets.xcassets/AppIcon.appiconset/icon.png"))
+try jpeg.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Apps/App/Assets.xcassets/AppIcon.appiconset/icon.png"))
