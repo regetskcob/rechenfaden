@@ -45,7 +45,8 @@ Plattformordner haben sie:
 | `Config/` | Einstellungen des Projekts: `*.xcconfig`, StoreKit-Testdatei (`<App>.storekit`), Entitlements je Konfiguration in `Config/Entitlements/` |
 
 Das Xcode-Projekt entsteht aus `project.yml` und ist ignoriert. Die Version steht nur dort
-(`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`); `werkbank version` liest den ersten Eintrag.
+(`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION: "0"`, siehe Version); `werkbank version` liest den
+ersten Eintrag. Store-Archive baut `werkbank archive <Schema> <Plattform> [--upload]`.
 Tests und Builds stehen in `tool/check.sh`, `tool/release.sh verify` ruft es nach der
 Ordnerprüfung auf.
 
@@ -94,7 +95,7 @@ Watch-App, Seiten-Deploy), steht als eigener Befehl daneben.
 | Befehl | Was | Quelle |
 |---|---|---|
 | `verify` | vor jedem Push: Layout, Übersetzungen, Format, Analyse, Tests, dann die Hooks `verify_quick_extra` und `verify_extra`; grün bei sauberem Arbeitsbaum merkt es sich den Commit (Stempel) | `werkbank verify` |
-| `push [args]` | `git push`, danach – wenn `verify` genau diesen Commit geprüft hat – Status `werkbank/verify` auf GitHub, damit die PR-CI ihre Prüfungen überspringt | `werkbank push` |
+| `push [args]` | prüft HEAD mit `verify`, falls noch nicht geschehen, und pusht nur, wenn es grün ist (`--no-verify` überspringt das), danach Status `werkbank/verify` auf GitHub, damit die PR-CI ihre Prüfungen überspringt | `werkbank push` |
 | `android` | signiertes AAB (baut fastlane oder ein Projektskript, nimmt `werkbank collect aab <pfad> [variante]` es auf) nach `build/release/<app>-<version>.aab`, Prüfung gegen den Debug-Schlüssel, Symbole wegsichern | `werkbank android` |
 | `ios` | IPA nach `build/release/<app>-<version>.ipa`, mit `--upload` zu App Store Connect und danach in die TestFlight-Gruppen aus `WB_TF_GROUPS`; geht auch [ohne Apple-Konto in Xcode](#ohne-apple-konto-in-xcode) | `werkbank ios` |
 | `changelog [--draft]` | Changelog-Abschnitt der Version in allen Sprachen fertig? `--draft` macht aus „Unreleased“ die Version | `werkbank changelog` |
@@ -108,7 +109,20 @@ Watch-App, Seiten-Deploy), steht als eigener Befehl daneben.
 | `graphics` | aus `store/raw/` die fertigen Bilder in `store/<plattform>/…` | Projekt |
 | `site` | Landingpage bauen und ausliefern | `werkbank site` (Abschnitt Landingpages) |
 
-- **Version** nur in `pubspec.yaml` (`x.y.z+build`), bei nativen Apps in `project.yml`; Skripte lesen sie mit `werkbank version`.
+- **Version:** Der Name (`x.y.z`) steht nur in `pubspec.yaml`, bei nativen Apps in `project.yml`
+  (`MARKETING_VERSION`), und ändert sich im selben PR wie der Changelog-Abschnitt dazu. Die
+  **Build-Nummer vergibt niemand:** Sie ist die Zahl der Commits bis HEAD, wächst also mit jedem
+  Merge; PRs nur für die Nummer gibt es nicht. Dafür steht in `pubspec.yaml` kein `+build` und in
+  `project.yml` `CURRENT_PROJECT_VERSION: "0"` (Xcode braucht einen Wert). Store-Builds deshalb
+  immer vom aktuellen `main`. Skripte lesen die Version mit `werkbank version`; wer selbst baut,
+  gibt `$(wb_build_args)` an `flutter build` weiter. Denselben Commit noch einmal hochladen:
+  `WB_BUILD=<höhere Zahl>`; der nächste Build muss dann wieder darüber liegen. Braucht der Code
+  die Version, liest er sie zur Laufzeit (`package_info_plus`) oder bekommt sie beim Bauen
+  (`--dart-define`), nie als Konstante. Steht noch eine Nummer in der Datei, gilt sie weiter.
+- **Flutter-Version:** Es gilt die, die der Workflow festhält (`flutter-version`). Liegt sie unter
+  `~/flutter/<version>`, nehmen alle werkbank-Befehle sie von selbst; sonst sagt `verify`, wie man
+  sie holt. Eine andere Version formatiert und prüft anders, und die CI scheitert an etwas, das
+  lokal grün war.
 - **CI** läuft auf Pull Requests (Linux) mit denselben Schritten wie `verify --quick`; teure
   Builds (macOS, Windows) nur auf Tag oder von Hand. Release-Builds entstehen lokal.
 - **Stempel statt doppelter Prüfung:** Actions-Minuten privater Repos sind knapp (3.000 im
@@ -116,7 +130,8 @@ Watch-App, Seiten-Deploy), steht als eigener Befehl daneben.
   `tool/release.sh push` setzt danach den Status `werkbank/verify` auf GitHub. Die PR-CI
   beginnt mit einem Job `gate`, der diesen Status für den Kopf des PRs abfragt; ist er da,
   überspringen die teuren Jobs (`needs: gate`, `if: ${{ !cancelled() && needs.gate.outputs.verified != 'true' }}`).
-  Ohne Stempel (geändert nach `verify`, gewöhnliches `git push`, `--quick`) läuft alles.
+  Ohne Stempel (gewöhnliches `git push`, `push --no-verify`) läuft alles – ab und zu
+  bewusst so pushen, damit auffällt, was nur auf dem CI-Runner scheitert.
   Prüft die PR-CI eines Projekts nur `verify --quick`, stempelt mit `WB_CI_VERIFY=quick`
   auch der schnelle Lauf.
   Tags gehen genauso: `werkbank push-tag <tag>` (und `werkbank release`) pushen den Tag und
@@ -245,9 +260,13 @@ technisch schreiben und haben zusätzlich `### Upgrade` mit dem, was beim Wechse
 Zu jedem Store-Build gehören Texte, die zum Upload fertig daliegen:
 
 ```
-store/ios/testflight/whats_new_<build>_<de-DE|en-US>.txt   „Was testen“ für TestFlight, ≤ 4000 Zeichen, Aufbau unten
-store/android/play-notes-<build>.txt                      ein Block je Sprache: <de-DE>…</de-DE>, je ≤ 500 Zeichen
+store/ios/testflight/whats_new_<de-DE|en-US>.txt   „Was testen“ für TestFlight, ≤ 4000 Zeichen, Aufbau unten
+store/android/play-notes.txt                      ein Block je Sprache: <de-DE>…</de-DE>, je ≤ 500 Zeichen
 ```
+
+Die Dateien tragen keine Build-Nummer und enthalten immer den Text des nächsten Builds; ältere
+mit Nummer bleiben als Archiv liegen. Unverändert seit dem letzten App-Tag heißt: Der Text ist
+alt, `notes` warnt, `notes --draft` beginnt einen neuen.
 
 `werkbank notes --draft` legt fehlende als Entwurf aus dem Changelog-Abschnitt der Version an
 (ohne ihn aus den seit dem letzten App-Tag gemergten PRs), mit der Zeile `ENTWURF`. Solange sie drinsteht,
@@ -255,11 +274,12 @@ gilt der Text als fehlend: Die PR-Titel sind englisch und technisch, die Texte s
 Claude oder du in Nutzersprache. `werkbank notes` prüft und legt den Play-Block in die
 Zwischenablage; `upload-play` nimmt ihn mit.
 
-**TestFlight-Texte sind überall gleich gebaut** und sprechen mit „du“ wie App und Store.
+**TestFlight-Texte sind überall gleich gebaut** und sprechen die Tester mit „ihr“ an, auch wenn App und Store duzen.
+Hat die App Käufe, steht unter „Gut zu wissen“, dass in TestFlight nichts abgebucht wird.
 Leere Teile entfallen; Englisch hat denselben Aufbau, wenn die App Englisch kann.
 
 ```
-description_<lang>.txt                      whats_new_<build>_<lang>.txt
+description_<lang>.txt                      whats_new_<lang>.txt
 <Ein, zwei Sätze: was die App ist.>         Neu in diesem Build:
                                             • …
 Zum Testen:
@@ -283,7 +303,7 @@ stehen im Changelog des jeweiligen Produkts. Neues aus einem Begleitprodukt nur,
 es selbst zeigt oder nutzt, dann aus Sicht der App. Keine Issue- oder PR-Nummern.
 
 **Wann:** Claude schreibt beide Dateien fertig (ohne `ENTWURF`, Länge per `wc -m` geprüft) im
-selben Schritt wie den Versionssprung, vor dem App-Build, und gibt den Play-Block in der
+selben PR wie die Änderung, spätestens vor dem App-Build, und gibt den Play-Block in der
 Abschlussnachricht zum Einfügen aus. Der Entwurf von `notes --draft` ist nur Rohstoff, nie das
 Ergebnis für den Nutzer; ein eigener Kürzungsschritt fällt damit weg.
 
@@ -341,7 +361,7 @@ store/ios/metadata/<lang>/description.txt, keywords.txt, promotional_text.txt,
 store/ios/metadata/review_information/first_name.txt, last_name.txt,
                          email_address.txt, phone_number.txt, notes.txt      Kontakt für das Review
 store/ios/testflight/description_<lang>.txt, feedback_email.txt             TestFlight-Beschreibung
-store/ios/testflight/whats_new_<build>_<lang>.txt                           „Was testen“ je Build
+store/ios/testflight/whats_new_<lang>.txt                           „Was testen“ je Build
 ```
 
 **TestFlight ohne Handarbeit:** Mit `WB_TF_GROUPS='Internals Beta'` in `tool/werkbank.conf`

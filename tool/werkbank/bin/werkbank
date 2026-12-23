@@ -4,13 +4,16 @@
 #   werkbank layout                    folder structure as in STANDARD.md
 #   werkbank verify [--quick]          layout, l10n, format, analyze, tests, then the
 #                                      project's verify_extra (skipped with --quick)
-#   werkbank version [name|build]      version from pubspec.yaml
+#   werkbank version [name|build]      version from pubspec.yaml or project.yml; the build
+#                                      number counts the commits (WB_BUILD=<n> overrides)
 #   werkbank android [-- <flutter args>]
 #                                      signed AAB, checked against the debug key,
 #                                      copied to build/release/
 #   werkbank ios [--upload] [-- <flutter args>]
 #                                      IPA, copied to build/release/; --upload sends
 #                                      it to App Store Connect (API key)
+#   werkbank archive <scheme> <ios|macos|tvos|watchos|visionos> [--upload]
+#                                      App Store archive of a native app (project.yml)
 #   werkbank site <folder> <base URL> [blog <subfolder> [--push]]
 #                                      build a Hugo site into build/site/<folder>/,
 #                                      optionally copy it into the blog repository
@@ -49,8 +52,9 @@
 #                                      build a site of WB_SITES; --live deploys it to its target
 #   werkbank resolved                  fails while a store build left ios/ or macos/
 #                                      Package.resolved changed (commit them via PR)
-#   werkbank push [git push args]      git push, then mark HEAD verified on GitHub
-#                                      (status werkbank/verify) when verify passed for it
+#   werkbank push [git push args]      verify HEAD unless that is done, git push, then mark
+#                                      it verified on GitHub (status werkbank/verify);
+#                                      --no-verify pushes unchecked, the CI runs in full
 #   werkbank push-tag <tag>            push the tag, mark the tagged commit the same way;
 #                                      refused without a release review of the commit
 #   werkbank reviewed                  note HEAD as reviewed for the release (after a
@@ -79,6 +83,7 @@ case "$cmd" in
   version) wb_version "${1:-}" ;;
   android) wb_android "$@" ;;
   ios) wb_ios "$@" ;;
+  archive) wb_archive "$@" ;;
   collect) wb_collect "$@" ;;
   symbols) wb_symbols "${1:?platform}" ;;
   site)
@@ -102,5 +107,5 @@ case "$cmd" in
   reviewed) wb_stamp review ;;
   review-range) wb_review_range ;;
   doctor) wb_doctor ;;
-  *) sed -n '2,57p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,68p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

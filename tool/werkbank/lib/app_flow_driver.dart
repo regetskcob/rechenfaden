@@ -1,3 +1,4 @@
+// dart format width=120
 // Treiber für `werkbank app-flow`: schreibt die Bilder nach build/app_flow/shots/ und die
 // Liste der Bildschirme nach build/app_flow/flow.json.
 import 'dart:convert';
