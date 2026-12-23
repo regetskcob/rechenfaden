@@ -4,7 +4,7 @@ Ein Rechner für iPhone, iPad und Mac, in dem Zahlen Namen haben und miteinander
 
 *A calculator for iPhone, iPad and Mac with named, linked numbers. The app and its documentation are in German, code and comments in English.*
 
-![Eine Badsanierung auf dem iPad: links der Zettel mit Formeln, rechts alle Werte als verbundene Karten](docs/ipad-kette.jpg)
+![Eine Badsanierung auf dem iPad: links der Zettel mit Formeln, rechts alle Werte als verbundene Karten](docs/images/readme/ipad-kette.jpg)
 
 ## Was die App kann
 
@@ -21,7 +21,7 @@ Ein Rechner für iPhone, iPad und Mac, in dem Zahlen Namen haben und miteinander
 - **Rechnung beschreiben:** Apples Sprachmodell auf dem Gerät schlägt einen Rechenweg vor. Gerechnet wird immer in der App.
 - **Lasermessgeräte** von Leica und Bosch über Bluetooth, dazu ein Tastaturmodus. Bisher nur mit nachgebildeten Geräten geprüft, nicht mit echten.
 
-<img src="docs/iphone-zettel.jpg" width="300" alt="Der Zettel auf dem iPhone mit der Einführung">
+<img src="docs/images/readme/iphone-zettel.jpg" width="300" alt="Der Zettel auf dem iPhone mit der Einführung">
 
 ## Stand
 

@@ -1,0 +1,12 @@
+Neu in diesem Build:
+• „Rechenfaden unterstützen“: Wer mag, gibt ein freiwilliges Trinkgeld. Es schaltet nichts frei, alles bleibt kostenlos.
+
+Bitte ausprobieren:
+• „Rechenfaden unterstützen“ öffnen: Erscheinen die Preise, und klappt ein Trinkgeld?
+• Zeilen in der Liste auf iPad und Mac ziehen und verknüpfen.
+
+Gut zu wissen: Trinkgelder kosten in TestFlight nichts.
+
+Feedback gerne per Screenshot direkt aus TestFlight oder an hi@kalkar-it.de.
+
+Viel Spaß beim Testen – Daniel

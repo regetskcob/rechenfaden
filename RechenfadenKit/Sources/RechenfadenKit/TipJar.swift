@@ -7,7 +7,7 @@ import Observation
 // Tip jar, the same as in Blende: the app stays free and open source with every feature for everyone. In the
 // App Store version a voluntary tip supports the development. It unlocks nothing and never asks by itself.
 //
-// This file knows nothing about StoreKit. Loading the offers and buying come in as functions (App/SupportView.swift),
+// This file knows nothing about StoreKit. Loading the offers and buying come in as functions (Apps/App/SupportView.swift),
 // so the flow can be tested without a store.
 
 /// The three tips. The product IDs are consumables in App Store Connect, the prices come from the store.

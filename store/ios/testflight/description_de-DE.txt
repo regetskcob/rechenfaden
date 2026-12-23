@@ -1,1 +1,11 @@
-Rechenfaden ist ein Rechenblatt für alles, was mehr als eine Zeile braucht: Terrasse, Bad, Stromkosten. Gib Zahlen Namen, zieh Fäden von Wert zu Wert und sieh sofort, was sich ändert, wenn du an einer Zahl ziehst. Links steht die Rechnung als Liste, rechts als Kette von Karten. Einheiten wie m, m², €, Stk und h rechnen mit. Die App läuft ohne Konto und ohne Netz auf iPhone, iPad und Mac. Feedback gerne direkt über TestFlight.
+Rechenfaden ist ein Rechenblatt für alles, was mehr als eine Zeile braucht: Terrasse, Bad, Stromkosten. Gib Zahlen Namen, verbinde sie und sieh sofort, was sich ändert, wenn du an einer Zahl ziehst.
+
+Zum Testen:
+• Ein Beispiel öffnen und an einer Zahl ziehen
+• Eine eigene Rechnung mit Namen und Einheiten anlegen
+• Zeilen in der Liste ziehen, um sie zu sortieren oder zu verknüpfen
+• Auf iPad und Mac: Liste und Karten nebeneinander
+
+Gut zu wissen: Die App läuft ohne Konto und ohne Netz. Deine Blätter bleiben auf dem Gerät, einen Abgleich über iCloud gibt es noch nicht.
+
+Feedback gerne per Screenshot direkt aus TestFlight oder an hi@kalkar-it.de.

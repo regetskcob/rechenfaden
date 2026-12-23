@@ -21,7 +21,7 @@ targets:
   Rechenfaden:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [Apps/App]
     dependencies: [{ package: RechenfadenKit }]
     settings:
       base:
@@ -35,10 +35,10 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # YES needs the container iCloud.de.kalkar-it.rechenfaden in the developer account and a provisioning profile.
         ICLOUD_SYNC: "NO"
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Entitlements/iOS-$(ICLOUD_SYNC).entitlements
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Entitlements/Mac-$(ICLOUD_SYNC).entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Config/Entitlements/iOS-$(ICLOUD_SYNC).entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Config/Entitlements/Mac-$(ICLOUD_SYNC).entitlements
     info:
-      path: App/Info.plist
+      path: Apps/App/Info.plist
       properties:
         CFBundleDisplayName: Rechenfaden
         CFBundleShortVersionString: $(MARKETING_VERSION)

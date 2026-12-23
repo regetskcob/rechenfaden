@@ -3,11 +3,12 @@
 Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe Rechnung.
 
 - `project.yml` ist die Quelle, das Xcode-Projekt entsteht mit `xcodegen generate`.
-- Rechnen, Bearbeiten, Kartenlayout und Speichern liegen in `RechenfadenKit` und haben Tests. `App` enthält nur Oberfläche.
-- Lasermessgerät: Verbindung in `App/LaserMeter.swift`, Pakete (`LaserDialect`) und Übernahme im Kit.
+- Rechnen, Bearbeiten, Kartenlayout und Speichern liegen in `RechenfadenKit` und haben Tests. `Apps/App` enthält nur Oberfläche.
+- Lasermessgerät: Verbindung in `Apps/App/LaserMeter.swift`, Pakete (`LaserDialect`) und Übernahme im Kit.
   Die Protokolle stammen aus offenen Projekten, nicht von den Herstellern. Im Simulator gibt es statt Bluetooth Übungsgeräte.
-- Trinkgeld: Ablauf in `TipJar` (Kit), StoreKit in `App/SupportView.swift`, gleich wie in Blende. Schaltet nichts frei und fragt nie von selbst. In der App kein Link auf Spendenseiten. Zum Ausprobieren `Config/Rechenfaden.storekit` im Schema wählen.
-- Prüfen: `tool/check.sh` (Tests, Bau für iOS und Mac).
+- Trinkgeld: Ablauf in `TipJar` (Kit), StoreKit in `Apps/App/SupportView.swift`, gleich wie in Blende. Schaltet nichts frei und fragt nie von selbst. In der App kein Link auf Spendenseiten. Zum Ausprobieren `Config/Rechenfaden.storekit` im Schema wählen.
+- Ablage nach `tool/werkbank/STANDARD.md` (Native Apps), Store- und TestFlight-Texte in `store/ios/`.
+- Prüfen: `tool/release.sh verify` (Ordner, Tests, Bau für iOS und Mac).
 - Öffentliches Repo unter MIT: nichts Privates und keine Schlüssel. Das Entwicklerteam steht nur in `Config/Local.xcconfig` (nicht im Git).
 - Neue Dateien bekommen oben den zweizeiligen Lizenz-Header wie die vorhandenen (SPDX MIT, @regetskcob). JSON und Bilder nicht.
 - Aufbau und Entscheidungen stehen im GitHub-Wiki. Bei neuen Entscheidungen dort nachtragen.
@@ -44,6 +45,6 @@ Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe
 
 ## iCloud
 
-- Schalter `ICLOUD_SYNC` in `project.yml`, dazu die Dateien in `Entitlements/`. Er steht auf `NO`, solange der Container nicht angelegt ist.
+- Schalter `ICLOUD_SYNC` in `project.yml`, dazu die Dateien in `Config/Entitlements/`. Er steht auf `NO`, solange der Container nicht angelegt ist.
 - `SyncBook` (Kit, mit Tests) entscheidet, `CloudSync` führt aus. Oberste Regel: Keine Rechnung geht verloren, im Zweifel gibt es eine Kopie zu viel.
 - Ändert sich das Format so, dass ältere Fassungen etwas verlieren würden, `CloudSync.format` erhöhen.
