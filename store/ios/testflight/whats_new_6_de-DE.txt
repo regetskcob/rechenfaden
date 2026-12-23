@@ -1,0 +1,15 @@
+Neu in diesem Build:
+
+• Neues App-Symbol: Es zeigt jetzt eine vollständige Rechnung, 3 × 7 = 21.
+
+Sonst ist alles wie in Build 5. Falls ihr den noch nicht ausprobiert habt, probiert gern besonders das aus:
+
+• Haltet eine Zeile in der Liste gedrückt und zieht sie. Zwischen zwei Zeilen wird sie einsortiert, auf einer anderen Zeile mit ihr verknüpft. Auf iPad und Mac ist das noch wenig erprobt. Sagt mir, wenn dort etwas hakt.
+• Tippt über „Abc“ einen Namen in die Formel, zum Beispiel „+ Zubehör“ im Beispiel „Wandfarbe“.
+
+Eure Blätter bleiben auf dem Gerät. Einen Abgleich über iCloud gibt es auch in dieser Version noch nicht.
+
+Wenn etwas hakt oder fehlt: Macht einen Screenshot und teilt ihn über TestFlight, dann landet er direkt bei mir.
+
+Danke fürs Ausprobieren
+Daniel
