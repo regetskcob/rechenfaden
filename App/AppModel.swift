@@ -42,6 +42,7 @@ final class AppModel {
     /// During the introduction the keypad waits until it is needed, so the results stay in view.
     var padRests = false
     var isLaserOpen = false
+    var isSupporting = false
     /// The sheet that is about to leave the app.
     var sharing: Sheet?
     var isPickingSource = false
@@ -89,7 +90,7 @@ final class AppModel {
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
     /// A hardware keyboard drives the calculator unless a text field needs it.
-    var catchesKeys: Bool { !isNaming && !isRetitling && !isSuggesting && welcome == nil && !isLaserOpen && sharing == nil && !isPickingSource && textEntry == nil && alert == nil }
+    var catchesKeys: Bool { !isNaming && !isRetitling && !isSuggesting && welcome == nil && !isLaserOpen && !isSupporting && sharing == nil && !isPickingSource && textEntry == nil && alert == nil }
 
     // MARK: Introduction
 

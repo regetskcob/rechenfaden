@@ -35,6 +35,7 @@ struct RechenfadenApp: App {
             }
             CommandGroup(replacing: .help) {
                 Button("Einführung und Beispiele") { model.welcome = .start }
+                Button("Rechenfaden unterstützen …") { model.isSupporting = true }
             }
             CommandMenu("Rechnung") {
                 Button("Neue Zahl") { model.edit { $0.appendLine() } }.keyboardShortcut("n", modifiers: [.command, .shift])

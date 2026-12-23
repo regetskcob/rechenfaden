@@ -6,6 +6,7 @@ Rechner für iPhone, iPad und Mac (Catalyst): Zettel und Fläche zeigen dieselbe
 - Rechnen, Bearbeiten, Kartenlayout und Speichern liegen in `RechenfadenKit` und haben Tests. `App` enthält nur Oberfläche.
 - Lasermessgerät: Verbindung in `App/LaserMeter.swift`, Pakete (`LaserDialect`) und Übernahme im Kit.
   Die Protokolle stammen aus offenen Projekten, nicht von den Herstellern. Im Simulator gibt es statt Bluetooth Übungsgeräte.
+- Trinkgeld: Ablauf in `TipJar` (Kit), StoreKit in `App/SupportView.swift`, gleich wie in Blende. Schaltet nichts frei und fragt nie von selbst. In der App kein Link auf Spendenseiten. Zum Ausprobieren `Config/Rechenfaden.storekit` im Schema wählen.
 - Prüfen: `tool/check.sh` (Tests, Bau für iOS und Mac).
 - Öffentliches Repo unter MIT: nichts Privates und keine Schlüssel. Das Entwicklerteam steht nur in `Config/Local.xcconfig` (nicht im Git).
 - Neue Dateien bekommen oben den zweizeiligen Lizenz-Header wie die vorhandenen (SPDX MIT, @regetskcob). JSON und Bilder nicht.

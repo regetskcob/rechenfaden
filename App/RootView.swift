@@ -67,7 +67,8 @@ struct RootView: View {
         .sheet(item: $model.sharing) { ShareView(sheet: $0) }
         .sheet(isPresented: $model.isPickingSource) { SourcePicker() }
         .sheet(isPresented: $model.isLaserOpen) { LaserView() }
-        .task { model.laser.resume() }
+        .sheet(isPresented: $model.isSupporting) { SupportView() }
+        .task { model.laser.resume(); TipStore.startListening() }
         .confirmationDialog(
             "„\(deleting?.title ?? "")“ löschen?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             titleVisibility: .visible, presenting: deleting
@@ -274,6 +275,7 @@ private extension SheetScreen {
         Button("Lasermessgerät", systemImage: "ruler") { model.isLaserOpen = true }
         Button("Beispiele", systemImage: "book") { model.welcome = .examples }
         Button("Einführung", systemImage: "questionmark.circle") { model.welcome = .start }
+        Button("Rechenfaden unterstützen", systemImage: "heart") { model.isSupporting = true }
         Divider()
         Button(model.sheet.isTemplate ? "Neues Blatt daraus" : "Blatt duplizieren", systemImage: "plus.square.on.square") { model.duplicateSheet(model.sheet.id) }
         if !model.sheet.isTemplate { Button("Als Vorlage sichern", systemImage: "doc.badge.plus") { model.saveTemplate(from: model.sheet.id) } }

@@ -50,6 +50,10 @@ Aufbau, Dateiformat und die Entscheidungen mit ihren Gründen stehen im [Wiki](h
 
 Die Protokolle der Messgeräte stammen nicht von den Herstellern, sondern aus [dsisnero/disto](https://github.com/dsisnero/disto), [emlama/glm-mcp](https://github.com/emlama/glm-mcp) und [Kriechi/ble-bosch-plr-30-c](https://github.com/Kriechi/ble-bosch-plr-30-c), alle unter MIT. Leica, DISTO, Bosch und STABILA sind Marken ihrer Inhaber, die mit diesem Projekt nichts zu tun haben.
 
+## Unterstützen
+
+Alle Funktionen gibt es für alle, ohne Abo, Werbung und Tracking. Wer die Entwicklung unterstützen möchte, kann mir einen Kaffee ausgeben: [buymeacoffee.com/regetskcob](https://buymeacoffee.com/regetskcob). In der App-Store-Version gibt es dafür auch ein freiwilliges Trinkgeld, es schaltet nichts frei. Selbst gebaute Fassungen zeigen es nicht.
+
 ## Lizenz
 
 [MIT](LICENSE)
