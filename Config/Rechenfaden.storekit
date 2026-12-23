@@ -1,0 +1,96 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "7A3D9E52",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "6740000001",
+      "localizations" : [
+        {
+          "description" : "Ein kleines Dankeschön für die Entwicklung von Rechenfaden.",
+          "displayName" : "Kleines Trinkgeld",
+          "locale" : "de"
+        },
+        {
+          "description" : "A small thank-you for the development of Rechenfaden.",
+          "displayName" : "Small Tip",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "de.kalkarit.rechenfaden.tip.small",
+      "referenceName" : "Kleines Trinkgeld",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6740000002",
+      "localizations" : [
+        {
+          "description" : "Ein mittleres Dankeschön für die Entwicklung von Rechenfaden.",
+          "displayName" : "Mittleres Trinkgeld",
+          "locale" : "de"
+        },
+        {
+          "description" : "A medium thank-you for the development of Rechenfaden.",
+          "displayName" : "Medium Tip",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "de.kalkarit.rechenfaden.tip.medium",
+      "referenceName" : "Mittleres Trinkgeld",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "6740000003",
+      "localizations" : [
+        {
+          "description" : "Ein großes Dankeschön für die Entwicklung von Rechenfaden.",
+          "displayName" : "Großes Trinkgeld",
+          "locale" : "de"
+        },
+        {
+          "description" : "A large thank-you for the development of Rechenfaden.",
+          "displayName" : "Large Tip",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "de.kalkarit.rechenfaden.tip.large",
+      "referenceName" : "Großes Trinkgeld",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6740000000",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "de",
+    "_storefront" : "DEU",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
