@@ -86,6 +86,8 @@ struct SupportView: View {
     private let jar = TipStore.jar
 
     private static let repository = URL(string: "https://github.com/regetskcob/rechenfaden")!
+    private static let privacy = URL(string: "https://kalkar-it.de/rechenfaden/datenschutz/")!
+    private static let imprint = URL(string: "https://kalkar-it.de/rechenfaden/impressum/")!
 
     var body: some View {
         NavigationStack {
@@ -107,6 +109,8 @@ struct SupportView: View {
                 tips
                 Section {
                     Link(destination: Self.repository) { Label("Quelltext auf GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
+                    Link(destination: Self.privacy) { Label("Datenschutz", systemImage: "hand.raised") }
+                    Link(destination: Self.imprint) { Label("Impressum", systemImage: "info.circle") }
                 } footer: {
                     Text("Trinkgelder laufen über Apple. Rechenfaden selbst erhebt dabei keine Daten.")
                 }
