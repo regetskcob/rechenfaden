@@ -25,7 +25,7 @@ Ein Rechner für iPhone, iPad und Mac, in dem Zahlen Namen haben und miteinander
 
 ## Stand
 
-Version 0.2.0, noch nicht im App Store. Dort soll die App kostenlos erscheinen. Der Abgleich über iCloud ist gebaut, aber noch abgeschaltet und nicht mit echten Geräten erprobt.
+Version 1.0.0, noch nicht im App Store. Dort soll die App kostenlos erscheinen. Der Abgleich über iCloud ist gebaut, aber noch abgeschaltet und nicht mit echten Geräten erprobt.
 
 ## Bauen
 
