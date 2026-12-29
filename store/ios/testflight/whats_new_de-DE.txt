@@ -1,11 +1,18 @@
+DAS WICHTIGSTE: Bitte testet den Kauf! Öffnet im Menü „Rechenfaden unterstützen“ und gebt ein Trinkgeld. In TestFlight wird nichts abgebucht, auch wenn der Kaufdialog einen Preis zeigt.
+
+Bitte schaut dabei:
+• Erscheinen alle drei Beträge mit Preis?
+• Klappt der Kauf, und kommt danach ein Dankeschön?
+• Lässt sich der Kauf abbrechen, ohne dass etwas hakt?
+
 Neu in diesem Build:
-• „Rechenfaden unterstützen“: Wer mag, gibt ein freiwilliges Trinkgeld. Es schaltet nichts frei, alles bleibt kostenlos.
+• Rechenfaden trägt jetzt die Version 1.0.0, mit der die App in den App Store soll.
+• „Rechenfaden unterstützen“: ein freiwilliges Trinkgeld. Es schaltet nichts frei, alles bleibt kostenlos.
 
 Bitte ausprobieren:
-• „Rechenfaden unterstützen“ öffnen: Erscheinen die Preise, und klappt ein Trinkgeld?
 • Zeilen in der Liste auf iPad und Mac ziehen und verknüpfen.
 
-Gut zu wissen: Trinkgelder kosten in TestFlight nichts.
+Gut zu wissen: Ein Trinkgeld lässt sich beliebig oft geben, deshalb gibt es kein „Käufe wiederherstellen“.
 
 Feedback gerne per Screenshot direkt aus TestFlight oder an hi@kalkar-it.de.
 
