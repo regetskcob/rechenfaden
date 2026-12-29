@@ -1,0 +1,7 @@
+Kein Konto und keine Anmeldung nötig, die App arbeitet ohne Netz. Beim ersten Start führt die Begrüßung zu einer Einführung, einem Beispiel oder einem leeren Blatt.
+
+Bluetooth wird nur gebraucht, wenn man ein Lasermessgerät verbindet; ohne Gerät ist die App vollständig nutzbar. „Rechnung beschreiben“ erscheint nur auf Geräten mit Apple Intelligence und läuft auf dem Gerät.
+
+In-App-Käufe: Unter „Rechenfaden unterstützen“ (im Menü der App, auf dem Mac in der Menüleiste) gibt es ein freiwilliges Trinkgeld in drei Größen (verbrauchbar: de.kalkarit.rechenfaden.tip.small, .medium, .large). Es schaltet nichts frei, alle Funktionen sind kostenlos. Deshalb gibt es kein „Käufe wiederherstellen“.
+
+English: No account or sign-in, the app works offline. On first launch the welcome screen offers a tutorial, an example or an empty sheet. Bluetooth is only used to connect an optional laser distance meter. The app is in German. In-app purchases: "Rechenfaden unterstützen" in the app menu offers an optional tip in three sizes (consumable). It unlocks nothing, every feature is free, so there is no restore button.

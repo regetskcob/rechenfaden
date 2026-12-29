@@ -21,4 +21,7 @@ RECHNUNG BESCHREIBEN
 Auf Geräten mit Apple Intelligence schlägt das Sprachmodell auf dem Gerät einen Rechenweg vor. Gerechnet wird immer in der App.
 
 OHNE KONTO, OHNE NETZ
-Deine Blätter bleiben auf dem Gerät. Keine Werbung, kein Tracking, keine Käufe. Der Quellcode ist offen (MIT-Lizenz).
+Deine Blätter bleiben auf dem Gerät. Keine Werbung, kein Tracking, kein Abo. Der Quellcode ist offen (MIT-Lizenz).
+
+KOSTENLOS
+Alle Funktionen sind frei. Wer mag, unterstützt die Entwicklung mit einem freiwilligen Trinkgeld. Es schaltet nichts frei.
